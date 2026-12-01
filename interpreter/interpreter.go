@@ -262,22 +262,20 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 		}
 
 		// FIXME: draw the rest of the fucking owl
-		switch node.Op {
-		case ast.BinOpAdd:
-			if lhsStr, isLhsStr := lhs.(string); isLhsStr {
-				if rhsStr, isRhsStr := rhs.(string); isRhsStr {
-					return lhsStr + rhsStr, nil
-				}
+		switch lhs := lhs.(type) {
+		case string:
+			rhs, ok := rhs.(string)
+			if !ok {
+				break
 			}
-		case ast.BinOpSub:
-		case ast.BinOpMul:
-		case ast.BinOpDiv:
-		case ast.BinOpLt:
-		case ast.BinOpGt:
-		case ast.BinOpEq:
-		case ast.BinOpNeq:
+			switch node.Op {
+			case ast.BinOpAdd:
+				return lhs + rhs, nil
+			case ast.BinOpEq:
+				return lhs == rhs, nil
+			}
 		}
-		return nil, fmt.Errorf("Could not perform BinOp with %T and %T", lhs, rhs)
+		return nil, fmt.Errorf("Could not perform BinOp %v with %T and %T", node.Op, lhs, rhs)
 	default:
 		return nil, errors.New("unknown node: " + node.Dump(0, 2))
 	}
