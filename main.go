@@ -191,14 +191,14 @@ func main() {
                 }
                 return argList[0], nil
             })),
-            "tail": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "last": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
                 arg, err := ip.Force(argT)
                 if err != nil {
                     return nil, err
                 }
                 argList, isList := arg.([]*interpreter.Thunk)
                 if !isList {
-                    return nil, fmt.Errorf("tail called with unknown arg of type %T: %v", arg, arg)
+                    return nil, fmt.Errorf("last called with unknown arg of type %T: %v", arg, arg)
                 }
                 return argList[len(argList)-1], nil
             })),
