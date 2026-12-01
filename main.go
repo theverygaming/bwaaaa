@@ -57,7 +57,7 @@ func main() {
                     }
                     argMsg, isString := argMsgI.(string)
                     if !isString {
-                        return nil, fmt.Errorf("warn called with unknown arg for len of type %T: %v", argMsgI, argMsgI)
+                        return nil, fmt.Errorf("warn called with unknown arg for msg of type %T: %v", argMsgI, argMsgI)
                     }
                     fmt.Println("warning:", argMsg)
 
