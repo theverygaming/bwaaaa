@@ -14,6 +14,7 @@ import "net/http"
 import "bwaaaa/bwaaaa/store"
 import tarballlib "bwaaaa/bwaaaa/helpers/tarball"
 import "bwaaaa/bwaaaa/derivation"
+import "unicode/utf8"
 
 func main() {
     st, err := store.New("./meowstore/")
@@ -43,6 +44,277 @@ func main() {
                 } else {
                     return nil, fmt.Errorf("abort called! with unknown arg of type %T: %v", arg, arg)
                 }
+            })),
+            "warn": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                argMsgT := argT
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                    argRetT := argT
+
+                    argMsgI, err := ip.Force(argMsgT)
+                    if err != nil {
+                        return nil, err
+                    }
+                    argMsg, isString := argMsgI.(string)
+                    if !isString {
+                        return nil, fmt.Errorf("warn called with unknown arg for len of type %T: %v", argMsgI, argMsgI)
+                    }
+                    fmt.Println("warning:", argMsg)
+
+                    return argRetT, nil
+                }), nil
+            })),
+            "stringLength": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                arg, err := ip.Force(argT)
+                if err != nil {
+                    return nil, err
+                }
+                argStr, isString := arg.(string)
+                if !isString {
+                    return nil, fmt.Errorf("stringLength called with unknown arg of type %T: %v", arg, arg)
+                }
+                return int64(utf8.RuneCountInString(argStr)), nil
+            })),
+            "substring": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                argStartT := argT
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                    argLenT := argT
+                    return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                        argStrT := argT
+
+                        argStartI, err := ip.Force(argStartT)
+                        if err != nil {
+                            return nil, err
+                        }
+                        argStart, isInt := argStartI.(int64)
+                        if !isInt {
+                            return nil, fmt.Errorf("substring called with unknown arg for start of type %T: %v", argStartI, argStartI)
+                        }
+
+                        argLenI, err := ip.Force(argLenT)
+                        if err != nil {
+                            return nil, err
+                        }
+                        argLen, isInt := argLenI.(int64)
+                        if !isInt {
+                            return nil, fmt.Errorf("substring called with unknown arg for len of type %T: %v", argLenI, argLenI)
+                        }
+
+                        argStrS, err := ip.Force(argStrT)
+                        if err != nil {
+                            return nil, err
+                        }
+                        argStr, isString := argStrS.(string)
+                        if !isString {
+                            return nil, fmt.Errorf("substring called with unknown arg for str of type %T: %v", argStrS, argStrS)
+                        }
+
+                        // UTF-8 capable substring, except it doesn't support compound characters like 🏳️‍⚧️
+                        // TODO: support them compound characters, joined emojis etc.
+                        bStart := 0
+                        bLen := 0
+                        var i int64 = 0
+                        started := false
+                        for p, r := range argStr {
+                            if argStart == i {
+                                bStart = p
+                                started = true
+                            }
+                            if started {
+                                if i - argStart < argLen {
+                                    bLen += utf8.RuneLen(r)
+                                } else {
+                                    break
+                                }
+                            }
+                            i++
+                        }
+
+                        return argStr[bStart:bStart + bLen], nil
+                    }), nil
+                }), nil
+            })),
+            "genList": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                argFnT := argT
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                    argLenT := argT
+
+                    argFn, err := ip.Force(argFnT)
+                    if err != nil {
+                        return nil, err
+                    }
+
+                    argLenI, err := ip.Force(argLenT)
+                    if err != nil {
+                        return nil, err
+                    }
+                    argLen, isInt := argLenI.(int64)
+                    if !isInt {
+                        return nil, fmt.Errorf("genList called with unknown arg for len of type %T: %v", argLenI, argLenI)
+                    }
+
+                    items := []*interpreter.Thunk{}
+                    for i := int64(0); i < argLen; i++ {
+                        callRes, err := ip.FnCall(argFn, interpreter.NewThunkEvaluated(i))
+                        if err != nil {
+                            return nil, err
+                        }
+                        switch res := callRes.(type) {
+                        case *interpreter.Thunk:
+                            items = append(items, res)
+                        default:
+                            items = append(items, interpreter.NewThunkEvaluated(callRes))
+                        }
+                    }
+
+                    return items, nil
+                }), nil
+            })),
+            "length": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                arg, err := ip.Force(argT)
+                if err != nil {
+                    return nil, err
+                }
+                argList, isList := arg.([]*interpreter.Thunk)
+                if !isList {
+                    return nil, fmt.Errorf("length called with unknown arg of type %T: %v", arg, arg)
+                }
+                return int64(len(argList)), nil
+            })),
+            "head": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                arg, err := ip.Force(argT)
+                if err != nil {
+                    return nil, err
+                }
+                argList, isList := arg.([]*interpreter.Thunk)
+                if !isList {
+                    return nil, fmt.Errorf("head called with unknown arg of type %T: %v", arg, arg)
+                }
+                return argList[0], nil
+            })),
+            "tail": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                arg, err := ip.Force(argT)
+                if err != nil {
+                    return nil, err
+                }
+                argList, isList := arg.([]*interpreter.Thunk)
+                if !isList {
+                    return nil, fmt.Errorf("tail called with unknown arg of type %T: %v", arg, arg)
+                }
+                return argList[len(argList)-1], nil
+            })),
+            "elemAt": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                argListT := argT
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                    argIdxT := argT
+
+                    argListI, err := ip.Force(argListT)
+                    if err != nil {
+                        return nil, err
+                    }
+                    argList, ok := argListI.([]*interpreter.Thunk)
+                    if !ok {
+                        return nil, fmt.Errorf("elemAt called with unknown arg for list of type %T: %v", argListI, argListI)
+                    }
+
+                    argIdxI, err := ip.Force(argIdxT)
+                    if err != nil {
+                        return nil, err
+                    }
+                    argIdx, ok := argIdxI.(int64)
+                    if !ok {
+                        return nil, fmt.Errorf("elemAt called with unknown arg for index of type %T: %v", argIdxI, argIdxI)
+                    }
+
+                    return argList[argIdx], nil
+                }), nil
+            })),
+            "getAttr": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                argKeyT := argT
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                    argAttrsT := argT
+
+                    argAttrsI, err := ip.Force(argAttrsT)
+                    if err != nil {
+                        return nil, err
+                    }
+                    argAttrs, ok := argAttrsI.(map[string]*interpreter.Thunk)
+                    if !ok {
+                        return nil, fmt.Errorf("getAttr called with unknown arg for list of type %T: %v", argAttrsI, argAttrsI)
+                    }
+
+                    argKeyI, err := ip.Force(argKeyT)
+                    if err != nil {
+                        return nil, err
+                    }
+                    argKey, ok := argKeyI.(string)
+                    if !ok {
+                        return nil, fmt.Errorf("getAttr called with unknown arg for index of type %T: %v", argKeyI, argKeyI)
+                    }
+
+                    return argAttrs[argKey], nil
+                }), nil
+            })),
+            "foldl'": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                argFnT := argT
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                    argAccT := argT
+                    return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                        argListT := argT
+
+                        argFn, err := ip.Force(argFnT)
+                        if err != nil {
+                            return nil, err
+                        }
+
+                        argAcc, err := ip.Force(argAccT)
+                        if err != nil {
+                            return nil, err
+                        }
+
+                        argListI, err := ip.Force(argListT)
+                        if err != nil {
+                            return nil, err
+                        }
+                        argList, ok := argListI.([]*interpreter.Thunk)
+                        if !ok {
+                            return nil, fmt.Errorf("foldl' called with unknown arg for list of type %T: %v", argListI, argListI)
+                        }
+
+                        for _, e := range argList {
+                            callResA, err := ip.FnCall(argFn, interpreter.NewThunkEvaluated(argAcc))
+                            if err != nil {
+                                return nil, err
+                            }
+                            var nextFn any
+                            thunk, ok := callResA.(*interpreter.Thunk)
+                            if !ok {
+                                nextFn = callResA
+                            } else {
+                                forced, err := ip.Force(thunk)
+                                if err != nil {
+                                    return nil, err
+                                }
+                                nextFn = forced
+                            }
+                            callResB, err := ip.FnCall(nextFn, e)
+                            if err != nil {
+                                return nil, err
+                            }
+                            thunk, ok = callResB.(*interpreter.Thunk)
+                            if !ok {
+                                argAcc = callResB
+                                continue
+                            }
+                            callRes, err := ip.Force(thunk)
+                            if err != nil {
+                                return nil, err
+                            }
+                            argAcc = callRes
+                        }
+
+                        return argAcc, nil
+                    }), nil
+                }), nil
             })),
             "import": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
                 arg, err := ip.Force(argT)
