@@ -95,6 +95,10 @@ func (ip *Interpreter) Force(thunk *Thunk) (any, error) {
 	return ip.force(thunk)
 }
 
+func (ip *Interpreter) FnCall(fn any, arg *Thunk) (any, error) {
+	return ip.fnCall(fn, arg)
+}
+
 func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 	switch node := expr.(type) {
 	case ast.LetIn:
@@ -205,74 +209,7 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 			value: nil,
 		}
 		// actually call
-		fnDef, isFnDef := fn.(FnDef)
-		if isFnDef {
-			callEnv := NewEnv(fnDef.env)
-			callEnv.Set(fnDef.argName, arg)
-			return &Thunk{
-				expr: fnDef.body,
-				env: callEnv,
-				evaluated: false,
-				value: nil,
-			}, nil
-		}
-		fnDefAttrs, isFnDefAttrs := fn.(FnDefAttrs)
-		if isFnDefAttrs {
-			callEnv := NewEnv(fnDefAttrs.env)
-			// grab the arg and verify it's actually an attrset like we expect :)
-			argVal, err := ip.force(arg)
-			if err != nil {
-				return argVal, err
-			}
-			argAttrs, isArgValAttrs := argVal.(map[string]*Thunk)
-			if !isArgValAttrs {
-				return argAttrs, fmt.Errorf("expected attrset as function call arg, got %T", argVal)
-			}
-			// grab each arg and handle defaults
-			for _, i := range fnDefAttrs.items {
-				var argVal *Thunk = nil
-				if val, exists := argAttrs[i.name]; exists {
-					argVal = val
-				}
-				if argVal == nil && i.defaultVal != nil {
-					argVal = i.defaultVal
-				}
-				if argVal == nil {
-					return nil, fmt.Errorf("attrset function call missing argument %s", i.name)
-				}
-				callEnv.Set(i.name, argVal)
-			}
-			// {...}@args syntax (binds the incoming attrset)
-			if fnDefAttrs.bind != nil {
-				callEnv.Set(*fnDefAttrs.bind, arg)
-			}
-			// check there's no extra attributes if we have to
-			if !fnDefAttrs.ignoreExtraAttrs {
-				for name := range argAttrs {
-					found := false
-					for _, i := range fnDefAttrs.items {
-						if i.name == name {
-							found = true
-							break
-						}
-					}
-					if !found {
-						return nil, fmt.Errorf("attrset function call with extra attribute %s", name)
-					}
-				}
-			}
-			return &Thunk{
-				expr: fnDefAttrs.body,
-				env: callEnv,
-				evaluated: false,
-				value: nil,
-			}, nil
-		}
-		fnDefExternal, ExFnDefExternal := fn.(FnDefExternal)
-		if ExFnDefExternal {
-			return fnDefExternal.fn(ip, arg)
-		}
-		return nil, fmt.Errorf("expected FnDef, FnDefAttrs or FnDefExternal for FnCall function, got %T", fn)
+		return ip.fnCall(fn, arg)
 	case ast.Lambda:
 		arg, isIdent := node.Arg.(ast.Identifier)
 		if isIdent {
@@ -377,4 +314,75 @@ func (ip *Interpreter) force(val any) (any, error) {
 		thunk.evaluated = true
 	}
 	return thunk.value, nil
+}
+
+func (ip *Interpreter) fnCall(fn any, arg *Thunk) (any, error) {
+	fnDef, isFnDef := fn.(FnDef)
+	if isFnDef {
+		callEnv := NewEnv(fnDef.env)
+		callEnv.Set(fnDef.argName, arg)
+		return &Thunk{
+			expr: fnDef.body,
+			env: callEnv,
+			evaluated: false,
+			value: nil,
+		}, nil
+	}
+	fnDefAttrs, isFnDefAttrs := fn.(FnDefAttrs)
+	if isFnDefAttrs {
+		callEnv := NewEnv(fnDefAttrs.env)
+		// grab the arg and verify it's actually an attrset like we expect :)
+		argVal, err := ip.force(arg)
+		if err != nil {
+			return nil, err
+		}
+		argAttrs, isArgValAttrs := argVal.(map[string]*Thunk)
+		if !isArgValAttrs {
+			return nil, fmt.Errorf("expected attrset as function call arg, got %T", argVal)
+		}
+		// grab each arg and handle defaults
+		for _, i := range fnDefAttrs.items {
+			var argVal *Thunk = nil
+			if val, exists := argAttrs[i.name]; exists {
+				argVal = val
+			}
+			if argVal == nil && i.defaultVal != nil {
+				argVal = i.defaultVal
+			}
+			if argVal == nil {
+				return nil, fmt.Errorf("attrset function call missing argument %s", i.name)
+			}
+			callEnv.Set(i.name, argVal)
+		}
+		// {...}@args syntax (binds the incoming attrset)
+		if fnDefAttrs.bind != nil {
+			callEnv.Set(*fnDefAttrs.bind, arg)
+		}
+		// check there's no extra attributes if we have to
+		if !fnDefAttrs.ignoreExtraAttrs {
+			for name := range argAttrs {
+				found := false
+				for _, i := range fnDefAttrs.items {
+					if i.name == name {
+						found = true
+						break
+					}
+				}
+				if !found {
+					return nil, fmt.Errorf("attrset function call with extra attribute %s", name)
+				}
+			}
+		}
+		return &Thunk{
+			expr: fnDefAttrs.body,
+			env: callEnv,
+			evaluated: false,
+			value: nil,
+		}, nil
+	}
+	fnDefExternal, ExFnDefExternal := fn.(FnDefExternal)
+	if ExFnDefExternal {
+		return fnDefExternal.fn(ip, arg)
+	}
+	return nil, fmt.Errorf("expected FnDef, FnDefAttrs or FnDefExternal for fnCall, got %T", fn)
 }
