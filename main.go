@@ -180,14 +180,14 @@ func main() {
                 }
                 return int64(len(argList)), nil
             })),
-            "head": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "first": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
                 arg, err := ip.Force(argT)
                 if err != nil {
                     return nil, err
                 }
                 argList, isList := arg.([]*interpreter.Thunk)
                 if !isList {
-                    return nil, fmt.Errorf("head called with unknown arg of type %T: %v", arg, arg)
+                    return nil, fmt.Errorf("first called with unknown arg of type %T: %v", arg, arg)
                 }
                 return argList[0], nil
             })),
