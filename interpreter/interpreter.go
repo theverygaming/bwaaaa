@@ -317,6 +317,28 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 			}
 		}
 		return nil, fmt.Errorf("Could not perform BinOp %v with %T and %T", node.Op, lhs, rhs)
+	case ast.IfThenElse:
+		// eval the if
+		condValT, err := ip.evalForce(node.If, env)
+		if err != nil {
+			return condValT, err
+		}
+		condVal, ok := condValT.(bool)
+		if !ok {
+			return nil, fmt.Errorf("expected boolean for IfThenElse condition, got %T", condValT)
+		}
+		var exp ast.Expr
+		if condVal {
+			exp = node.Then
+		} else {
+			exp = node.Else
+		}
+		return &Thunk{
+			expr: exp,
+			env: env,
+			evaluated: false,
+			value: nil,
+		}, nil
 	default:
 		return nil, errors.New("unknown node: " + node.Dump(0, 2))
 	}
