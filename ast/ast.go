@@ -19,7 +19,9 @@ const (
 	BinOpMul
 	BinOpDiv
 	BinOpLt
+	BinOpLtEq
 	BinOpGt
+	BinOpGtEq
 	BinOpEq
 	BinOpNeq
 )
