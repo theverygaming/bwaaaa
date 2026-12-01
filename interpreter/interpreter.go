@@ -319,6 +319,15 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 			case ast.BinOpNeq:
 				return lhs != rhs, nil
 			}
+		case []*Thunk:
+			rhs, ok := rhs.([]*Thunk)
+			if !ok {
+				break
+			}
+			lnew := []*Thunk{}
+			lnew = append(lnew, lhs...)
+			lnew = append(lnew, rhs...)
+			return lnew, nil
 		}
 		return nil, fmt.Errorf("Could not perform BinOp %v with %T and %T", node.Op, lhs, rhs)
 	case ast.IfThenElse:
