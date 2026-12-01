@@ -1,0 +1,19 @@
+{ lib, ... }:
+rec {
+    genList = builtins.genList;
+    length = builtins.length;
+    elemAt = builtins.elemAt;
+    foldl' = builtins.foldl';
+    first = builtins.first;
+    last = builtins.last;
+    map = builtins.map;
+    sort = builtins.sort;
+
+    sublist = start: count: list: genList (i: elemAt list (start + i)) (lib.min count ((length list) - start));
+    drop = n: list: sublist n ((length list) - n) list;
+    dropEnd = n: list: sublist 0 ((length list) - n) list;
+    take = n: sublist 0 n;
+    count = pred: foldl' (acc: elem: if pred elem then acc + 1 else acc) 0;
+    elem = value: list: (count (x: x == value) list) >= 1; # FIXME: this is kinda suboptimal (doesn't abort early)
+    unique = foldl' (acc: el: if elem el acc then acc else acc + [ el ]) [];
+}
