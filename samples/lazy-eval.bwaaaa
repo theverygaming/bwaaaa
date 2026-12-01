@@ -10,4 +10,4 @@ let
     waff = " waff";
     result = recursiveattrset.res + waff;
 in
-builtins.throw (result + recursiveattrset.b + "\n" + recursiveattrset.e)
+builtins.abort (result + recursiveattrset.b + "\n" + recursiveattrset.e)
