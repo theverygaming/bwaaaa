@@ -15,6 +15,7 @@ import "bwaaaa/bwaaaa/store"
 import tarballlib "bwaaaa/bwaaaa/helpers/tarball"
 import "bwaaaa/bwaaaa/derivation"
 import "unicode/utf8"
+import "sort"
 
 func main() {
     st, err := store.New("./meowstore/")
@@ -347,6 +348,81 @@ func main() {
                         default:
                             result = append(result, interpreter.NewThunkEvaluated(callRes))
                         }
+                    }
+
+                    return result, nil
+                }), nil
+            })),
+            "sort": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                argFnT := argT
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                    argListT := argT
+
+                    argFn, err := ip.Force(argFnT)
+                    if err != nil {
+                        return nil, err
+                    }
+
+                    argListI, err := ip.Force(argListT)
+                    if err != nil {
+                        return nil, err
+                    }
+                    argList, ok := argListI.([]*interpreter.Thunk)
+                    if !ok {
+                        return nil, fmt.Errorf("sort called with unknown arg for list of type %T: %v", argListI, argListI)
+                    }
+
+                    result := []*interpreter.Thunk{}
+                    result = append(result, argList...)
+
+                    var sortError error = nil;
+                    sort.Slice(result, func(i int, j int) bool {
+                        if sortError != nil {
+                            return false
+                        }
+                        callResA, err := ip.FnCall(argFn, result[i])
+                        if err != nil {
+                            sortError = err
+                            return false
+                        }
+                        var nextFn any
+                        thunk, ok := callResA.(*interpreter.Thunk)
+                        if !ok {
+                            nextFn = callResA
+                        } else {
+                            forced, err := ip.Force(thunk)
+                            if err != nil {
+                                sortError = err
+                            return false
+                            }
+                            nextFn = forced
+                        }
+                        callResB, err := ip.FnCall(nextFn, result[j])
+                        if err != nil {
+                            sortError = err
+                            return false
+                        }
+                        var callResF any
+                        thunk, ok = callResB.(*interpreter.Thunk)
+                        if ok {
+                            callResF, err = ip.Force(thunk)
+                            if err != nil {
+                                sortError = err
+                                return false
+                            }
+                        } else {
+                            callResF = callResB
+                        }
+
+                        callRes, ok := callResF.(bool)
+                        if !ok {
+                            sortError = fmt.Errorf("sort called with invalid type for sort function return %T: %v", callResF, callResF)
+                            return false
+                        }
+                        return callRes
+                    })
+                    if sortError != nil {
+                        return nil, sortError
                     }
 
                     return result, nil
