@@ -26,7 +26,9 @@ const (
 	TokenTripleDot
 	TokenComma
 	TokenLt
+	TokenLtEq
 	TokenGt
+	TokenGtEq
 	// symbols
 	TokenAt
 	TokenSemicolon
@@ -119,8 +121,12 @@ func (i Token) String() string {
 		return ","
 	case TokenLt:
 		return "<"
+	case TokenLtEq:
+		return "<="
 	case TokenGt:
 		return ">"
+	case TokenGtEq:
+		return ">="
 	case TokenAt:
 		return "@"
 	case TokenSemicolon:
@@ -231,10 +237,6 @@ func (lex *Lexer) nextToken() Token {
 		return Token{Type: TokenAt, Value: nil}
 	case ';':
 		return Token{Type: TokenSemicolon, Value: nil}
-	case '<':
-		return Token{Type: TokenLt, Value: nil}
-	case '>':
-		return Token{Type: TokenGt, Value: nil}
 	case ':':
 		return Token{Type: TokenColon, Value: nil}
 	case '(':
@@ -253,7 +255,7 @@ func (lex *Lexer) nextToken() Token {
 	lex.back()
 
 	// FIXME: this is cursed. The error handling is a damn mess everywhere :c
-	// =, ==, !, !=, . and ...
+	// =, ==, !, !=, ., ..., <= and >=
 	start := lex.pos
 	r1, err := lex.next()
 	if err != nil {
@@ -285,6 +287,20 @@ func (lex *Lexer) nextToken() Token {
 		}
 		lex.pos = startr2
 		return Token{Type: TokenDot, Value: nil}
+	}
+	if r1 == '<' {
+		if err2 == nil && r2 == '=' {
+			return Token{Type: TokenLtEq, Value: nil}
+		}
+		lex.pos = startr2
+		return Token{Type: TokenLt, Value: nil}
+	}
+	if r1 == '>' {
+		if err2 == nil && r2 == '=' {
+			return Token{Type: TokenGtEq, Value: nil}
+		}
+		lex.pos = startr2
+		return Token{Type: TokenGt, Value: nil}
 	}
 	lex.pos = start
 
