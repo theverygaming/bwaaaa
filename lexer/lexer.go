@@ -552,5 +552,5 @@ func (lex *Lexer) back() {
 }
 
 func isIdentifierRune(r rune) bool {
-	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '\''
 }
