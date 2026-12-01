@@ -121,6 +121,10 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 		return node.Value, nil
 	case ast.Null:
 		return nil, nil
+	case ast.Integer:
+		return node.Value, nil
+	case ast.Float:
+		return node.Value, nil
 	case ast.Attrset:
 		attrsEnv := env
 		if node.Recursive {
