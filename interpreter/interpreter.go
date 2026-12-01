@@ -292,6 +292,29 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 			case ast.BinOpEq:
 				return lhs == rhs, nil
 			}
+		case int64:
+			rhs, ok := rhs.(int64)
+			if !ok {
+				break
+			}
+			switch node.Op {
+			case ast.BinOpAdd:
+				return lhs + rhs, nil
+			case ast.BinOpSub:
+				return lhs - rhs, nil
+			case ast.BinOpMul:
+				return lhs * rhs, nil
+			case ast.BinOpDiv:
+				return lhs / rhs, nil
+			case ast.BinOpLt:
+				return lhs < rhs, nil
+			case ast.BinOpGt:
+				return lhs > rhs, nil
+			case ast.BinOpEq:
+				return lhs == rhs, nil
+			case ast.BinOpNeq:
+				return lhs != rhs, nil
+			}
 		}
 		return nil, fmt.Errorf("Could not perform BinOp %v with %T and %T", node.Op, lhs, rhs)
 	default:
