@@ -316,6 +316,42 @@ func main() {
                     }), nil
                 }), nil
             })),
+            "map": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                argFnT := argT
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                    argListT := argT
+
+                    argFn, err := ip.Force(argFnT)
+                    if err != nil {
+                        return nil, err
+                    }
+
+                    argListI, err := ip.Force(argListT)
+                    if err != nil {
+                        return nil, err
+                    }
+                    argList, ok := argListI.([]*interpreter.Thunk)
+                    if !ok {
+                        return nil, fmt.Errorf("map called with unknown arg for list of type %T: %v", argListI, argListI)
+                    }
+
+                    result := []*interpreter.Thunk{}
+                    for _, e := range argList {
+                        callRes, err := ip.FnCall(argFn, e)
+                        if err != nil {
+                            return nil, err
+                        }
+                        switch res := callRes.(type) {
+                        case *interpreter.Thunk:
+                            result = append(result, res)
+                        default:
+                            result = append(result, interpreter.NewThunkEvaluated(callRes))
+                        }
+                    }
+
+                    return result, nil
+                }), nil
+            })),
             "import": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
                 arg, err := ip.Force(argT)
                 if err != nil {
