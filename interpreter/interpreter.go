@@ -250,6 +250,24 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 			}, nil
 		}
 		return arg, fmt.Errorf("expected Identifier or AttrsetLambdaArg for lambda arg, got %T", node.Arg)
+	case ast.UnaryOp:
+		rhs, err := ip.evalForce(node.Rhs, env)
+		if err != nil {
+			return rhs, err
+		}
+		switch rhs := rhs.(type) {
+		case bool:
+			switch node.Op {
+			case ast.UnaryOpBoolInvert:
+				return !rhs, nil
+			}
+		case int64:
+			switch node.Op {
+			case ast.UnaryOpNegate:
+				return -rhs, nil
+			}
+		}
+		return nil, fmt.Errorf("Could not perform UnaryOp %v with %T", node.Op, rhs)
 	case ast.BinOp:
 		lhs, err := ip.evalForce(node.Lhs, env)
 		if err != nil {
