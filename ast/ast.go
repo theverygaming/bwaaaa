@@ -45,8 +45,12 @@ func (x BinOp) Dump(indent int, indentIncrement int) string {
 		op = "/"
 	case BinOpLt:
 		op = "<"
+	case BinOpLtEq:
+		op = "<="
 	case BinOpGt:
 		op = ">"
+	case BinOpGtEq:
+		op = ">="
 	case BinOpEq:
 		op = "=="
 	case BinOpNeq:
