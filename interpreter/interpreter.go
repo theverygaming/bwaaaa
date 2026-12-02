@@ -306,6 +306,8 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 				return lhs * rhs, nil
 			case ast.BinOpDiv:
 				return lhs / rhs, nil
+			case ast.BinOpMod:
+				return lhs % rhs, nil
 			case ast.BinOpLt:
 				return lhs < rhs, nil
 			case ast.BinOpLtEq:

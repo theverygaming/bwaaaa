@@ -418,6 +418,8 @@ func infixOpConv(t lexer.TokenType) (ast.BinOpType, bool) {
 		op = ast.BinOpMul
 	case lexer.TokenDiv:
 		op = ast.BinOpDiv
+	case lexer.TokenPct:
+		op = ast.BinOpMod
 	case lexer.TokenLt:
 		op = ast.BinOpLt
 	case lexer.TokenLtEq:

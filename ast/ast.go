@@ -18,6 +18,7 @@ const (
 	BinOpSub
 	BinOpMul
 	BinOpDiv
+	BinOpMod
 	BinOpLt
 	BinOpLtEq
 	BinOpGt
@@ -43,6 +44,8 @@ func (x BinOp) Dump(indent int, indentIncrement int) string {
 		op = "*"
 	case BinOpDiv:
 		op = "/"
+	case BinOpMod:
+		op = "%"
 	case BinOpLt:
 		op = "<"
 	case BinOpLtEq:

@@ -17,6 +17,7 @@ const (
 	TokenMinus
 	TokenMul
 	TokenDiv
+	TokenPct
 	TokenEquals
 	TokenEqualsEquals
 	TokenExclamation
@@ -105,6 +106,8 @@ func (i Token) String() string {
 		return "*"
 	case TokenDiv:
 		return "/"
+	case TokenPct:
+		return "%"
 	case TokenEquals:
 		return "="
 	case TokenEqualsEquals:
@@ -229,6 +232,8 @@ func (lex *Lexer) nextToken() Token {
 		return Token{Type: TokenMul, Value: nil}
 	case '/':
 		return Token{Type: TokenDiv, Value: nil}
+	case '%':
+		return Token{Type: TokenPct, Value: nil}
 	case '?':
 		return Token{Type: TokenQuestion, Value: nil}
 	case ',':
