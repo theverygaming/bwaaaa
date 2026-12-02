@@ -16,6 +16,7 @@ import tarballlib "bwaaaa/bwaaaa/helpers/tarball"
 import "bwaaaa/bwaaaa/derivation"
 import "unicode/utf8"
 import "sort"
+import "strconv"
 
 func main() {
     st, err := store.New("./meowstore/")
@@ -63,6 +64,74 @@ func main() {
 
                     return argRetT, nil
                 }), nil
+            })),
+            "toString": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                var toStringFn func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (string, error)
+                toStringFn = func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (string, error) {
+                    arg, err := ip.Force(argT)
+                    if err != nil {
+                        return "", err
+                    }
+                    switch argval := arg.(type) {
+                    case string:
+                        return argval, nil
+                    case map[string]*interpreter.Thunk:
+                        fnT, ok := argval["__toString"];
+                        if !ok {
+                            return "", fmt.Errorf("toString called with attrset missing the __toString attribute")
+                        }
+                        fn, err := ip.Force(fnT)
+                        if err != nil {
+                            return "", err
+                        }
+                        callRes, err := ip.FnCall(fn, interpreter.NewThunkEvaluated(argval))
+                        if err != nil {
+                            return "", err
+                        }
+                        var callResF any
+                        thunk, ok := callRes.(*interpreter.Thunk)
+                        if !ok {
+                            callResF = callRes
+                        } else {
+                            forced, err := ip.Force(thunk)
+                            if err != nil {
+                                return "", err
+                            }
+                            callResF = forced
+                        }
+                        if callResS, ok := callResF.(string); ok {
+                            return callResS, nil
+                        } else {
+                            return "", fmt.Errorf("toString: __toString returned non-string %T: %v", callResF, callResF)
+                        }
+                    case int64:
+                        return strconv.FormatInt(argval, 10), nil
+                    case []*interpreter.Thunk:
+                        out := ""
+                        for i, t := range argval {
+                            s, err := toStringFn(ip, t)
+                            if err != nil {
+                                return "", err
+                            }
+                            if i != 0 {
+                                out += " "
+                            }
+                            out += s
+                        }
+                        return out, nil
+                    case bool:
+                        if argval {
+                            return "true", nil
+                        } else {
+                            return "false", nil
+                        }
+                    case nil:
+                        return "", nil
+                    default:
+                        return "", fmt.Errorf("toString called with unknown arg of type %T: %v", arg, arg)
+                    }
+                }
+                return toStringFn(ip, argT)
             })),
             "stringLength": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
                 arg, err := ip.Force(argT)

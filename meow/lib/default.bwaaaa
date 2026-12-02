@@ -9,6 +9,7 @@ let
         min = a: b: if a < b then a else b;
 
         abort = builtins.abort;
+        toString = builtins.toString;
     };
 in
 lib
