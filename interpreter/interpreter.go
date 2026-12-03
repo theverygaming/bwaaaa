@@ -104,6 +104,7 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 	case ast.LetIn:
 		newEnv := NewEnv(env)
 		for _, v := range node.Vars {
+			// TODO: detect redefinitions of same name
 			newEnv.Set(v.Name, &Thunk{
 				expr: v.Value,
 				env: newEnv,
