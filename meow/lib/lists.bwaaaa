@@ -8,6 +8,7 @@ rec {
     last = builtins.last;
     map = builtins.map;
     sort = builtins.sort;
+    filter = builtins.filter;
 
     sublist = start: count: list: genList (i: elemAt list (start + i)) (lib.min count ((length list) - start));
     drop = n: list: sublist n ((length list) - n) list;

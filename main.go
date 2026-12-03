@@ -422,6 +422,54 @@ func main() {
                     return result, nil
                 }), nil
             })),
+            "filter": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                argFnT := argT
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                    argListT := argT
+
+                    argFn, err := ip.Force(argFnT)
+                    if err != nil {
+                        return nil, err
+                    }
+
+                    argListI, err := ip.Force(argListT)
+                    if err != nil {
+                        return nil, err
+                    }
+                    argList, ok := argListI.([]*interpreter.Thunk)
+                    if !ok {
+                        return nil, fmt.Errorf("filter called with unknown arg for list of type %T: %v", argListI, argListI)
+                    }
+
+                    result := []*interpreter.Thunk{}
+                    for _, e := range argList {
+                        callResA, err := ip.FnCall(argFn, e)
+                        if err != nil {
+                            return nil, err
+                        }
+                        var callResF any
+                        thunk, ok := callResA.(*interpreter.Thunk)
+                        if ok {
+                            callResF, err = ip.Force(thunk)
+                            if err != nil {
+                                return nil, err
+                            }
+                        } else {
+                            callResF = callResA
+                        }
+
+                        callRes, ok := callResF.(bool)
+                        if !ok {
+                            return nil, fmt.Errorf("filter called with invalid type for filter function return %T: %v", callResF, callResF)
+                        }
+                        if callRes {
+                            result = append(result, e)
+                        }
+                    }
+
+                    return result, nil
+                }), nil
+            })),
             "sort": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
                 argFnT := argT
                 return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
