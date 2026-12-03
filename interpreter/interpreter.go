@@ -292,6 +292,8 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 				return lhs + rhs, nil
 			case ast.BinOpEq:
 				return lhs == rhs, nil
+			case ast.BinOpNeq:
+				return lhs != rhs, nil
 			}
 		case int64:
 			rhs, ok := rhs.(int64)
