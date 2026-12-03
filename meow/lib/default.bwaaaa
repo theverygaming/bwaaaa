@@ -10,6 +10,7 @@ let
 
         abort = builtins.abort;
         toString = builtins.toString;
+        warn = builtins.warn;
     };
 in
 lib
