@@ -25,6 +25,8 @@ const (
 	BinOpGtEq
 	BinOpEq
 	BinOpNeq
+	BinOpBoolAnd
+	BinOpBoolOr
 )
 
 type BinOp struct {

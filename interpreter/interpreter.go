@@ -275,15 +275,16 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 			return lhs, err
 		}
 
-		rhs, err := ip.evalForce(node.Rhs, env)
-		if err != nil {
-			return rhs, err
-		}
+		var rhsF any = nil
 
 		// FIXME: draw the rest of the fucking owl
 		switch lhs := lhs.(type) {
 		case string:
-			rhs, ok := rhs.(string)
+			rhsF, err = ip.evalForce(node.Rhs, env)
+			if err != nil {
+				return nil, err
+			}
+			rhs, ok := rhsF.(string)
 			if !ok {
 				break
 			}
@@ -296,7 +297,11 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 				return lhs != rhs, nil
 			}
 		case int64:
-			rhs, ok := rhs.(int64)
+			rhsF, err = ip.evalForce(node.Rhs, env)
+			if err != nil {
+				return nil, err
+			}
+			rhs, ok := rhsF.(int64)
 			if !ok {
 				break
 			}
@@ -324,8 +329,44 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 			case ast.BinOpNeq:
 				return lhs != rhs, nil
 			}
+		case bool:
+			// fast path (no need to eval rhs)
+			switch node.Op {
+			case ast.BinOpBoolAnd:
+				if !lhs {
+					return false, nil
+				}
+			case ast.BinOpBoolOr:
+				if lhs {
+					return true, nil
+				}
+			}
+
+			// need to eval rhs
+			rhsF, err = ip.evalForce(node.Rhs, env)
+			if err != nil {
+				return nil, err
+			}
+			rhs, ok := rhsF.(bool)
+			if !ok {
+				break
+			}
+			switch node.Op {
+			case ast.BinOpEq:
+				return lhs == rhs, nil
+			case ast.BinOpNeq:
+				return lhs != rhs, nil
+			case ast.BinOpBoolAnd:
+				return lhs && rhs, nil
+			case ast.BinOpBoolOr:
+				return lhs || rhs, nil
+			}
 		case []*Thunk:
-			rhs, ok := rhs.([]*Thunk)
+			rhsF, err = ip.evalForce(node.Rhs, env)
+			if err != nil {
+				return nil, err
+			}
+			rhs, ok := rhsF.([]*Thunk)
 			if !ok {
 				break
 			}
@@ -334,7 +375,7 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 			lnew = append(lnew, rhs...)
 			return lnew, nil
 		}
-		return nil, fmt.Errorf("Could not perform BinOp %v with %T and %T", node.Op, lhs, rhs)
+		return nil, fmt.Errorf("Could not perform BinOp %v with %T and %T", node.Op, lhs, rhsF)
 	case ast.IfThenElse:
 		// eval the if
 		condValT, err := ip.evalForce(node.If, env)

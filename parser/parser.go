@@ -432,6 +432,10 @@ func infixOpConv(t lexer.TokenType) (ast.BinOpType, bool) {
 		op = ast.BinOpEq
 	case lexer.TokenExclamationEquals:
 		op = ast.BinOpNeq
+	case lexer.TokenAndAnd:
+		op = ast.BinOpBoolAnd
+	case lexer.TokenPipePipe:
+		op = ast.BinOpBoolOr
 	default:
 		isInfix = false
 	}

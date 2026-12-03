@@ -22,6 +22,8 @@ const (
 	TokenEqualsEquals
 	TokenExclamation
 	TokenExclamationEquals
+	TokenAndAnd
+	TokenPipePipe
 	TokenQuestion
 	TokenDot
 	TokenTripleDot
@@ -116,6 +118,10 @@ func (i Token) String() string {
 		return "!"
 	case TokenExclamationEquals:
 		return "!="
+	case TokenAndAnd:
+		return "&&"
+	case TokenPipePipe:
+		return "||"
 	case TokenQuestion:
 		return "?"
 	case TokenDot:
@@ -306,6 +312,12 @@ func (lex *Lexer) nextToken() Token {
 		}
 		lex.pos = startr2
 		return Token{Type: TokenGt, Value: nil}
+	}
+	if r1 == '&' && err2 == nil && r2 == '&' {
+		return Token{Type: TokenAndAnd, Value: nil}
+	}
+	if r1 == '|' && err2 == nil && r2 == '|' {
+		return Token{Type: TokenPipePipe, Value: nil}
 	}
 	lex.pos = start
 
