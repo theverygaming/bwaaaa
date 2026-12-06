@@ -34,3 +34,6 @@ go.work.sum
 
 # custom stuff
 /meowstore
+
+# main executable
+/main

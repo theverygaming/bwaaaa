@@ -14,6 +14,7 @@ import "net/http"
 import "bwaaaa/bwaaaa/store"
 import tarballlib "bwaaaa/bwaaaa/helpers/tarball"
 import "bwaaaa/bwaaaa/derivation"
+import "bwaaaa/bwaaaa/builder"
 import "unicode/utf8"
 import "sort"
 import "strconv"
@@ -1017,7 +1018,7 @@ func main() {
                 if err != nil {
                     return nil, err
                 }
-                err = drv.AddBuildInfo(buildPlatform, builder, args, buildInputs, env, buildFiles)
+                err = drv.SetBuildInfo(buildPlatform, builder, args, buildInputs, env, buildFiles)
                 if err != nil {
                     return nil, err
                 }
@@ -1080,5 +1081,17 @@ func main() {
     if err != nil {
         log.Fatal(err)
     }
-    fmt.Println(val)
+    derivation, isDerivation := val.(*derivation.Derivation)
+    if !isDerivation {
+        log.Fatal(fmt.Errorf("output val is not derivation %T: %v", val, val))
+    }
+    builder, err := builder.NewOciBuilder(st)
+    if err != nil {
+        log.Fatal(err)
+    }
+    built, err := builder.Build(derivation)
+    if err != nil {
+        log.Fatal(err)
+    }
+    fmt.Println(built)
 }

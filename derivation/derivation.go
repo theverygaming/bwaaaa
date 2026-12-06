@@ -32,6 +32,38 @@ type DerivationDependency struct {
 	hashCachedSha256 []byte // cached hash
 }
 
+func (drv *Derivation) Name() string {
+	return drv.name
+}
+
+func (drv *Derivation) Outputs() []string {
+	return drv.outputs
+}
+
+func (drv *Derivation) OutputMode() DerivationOutputMode {
+	return drv.outputMode
+}
+
+func (drv *Derivation) RuntimeInputs() []*DerivationDependency {
+	return drv.runtimeInputs
+}
+
+func (drv *Derivation) BuildInfo() *DerivationBuildInfo {
+	return drv.buildInfo
+}
+
+func (drv *Derivation) FixedHashSha256() []byte {
+	return drv.fixedHashSha256
+}
+
+func (drvDep *DerivationDependency) Derivation() *Derivation {
+	return drvDep.derivation
+}
+
+func (drvDep *DerivationDependency) OutputName() string {
+	return drvDep.outputName
+}
+
 func NewDependency(drv *Derivation, outputName string) *DerivationDependency {
 	// FIXME: verify the outputName exists
 	return &DerivationDependency{
@@ -75,7 +107,31 @@ type DerivationBuildInfo struct {
     buildFiles map[string]string // content will be copied into build env as files and pointed to by env vars F_<caps_name>
 }
 
-func (drv *Derivation) AddBuildInfo(
+func (drvBuild *DerivationBuildInfo) BuildPlatform() string {
+	return drvBuild.buildPlatform
+}
+
+func (drvBuild *DerivationBuildInfo) Builder() string {
+	return drvBuild.builder
+}
+
+func (drvBuild *DerivationBuildInfo) Args() []string {
+	return drvBuild.args
+}
+
+func (drvBuild *DerivationBuildInfo) BuildInputs() []*DerivationDependency {
+	return drvBuild.buildInputs
+}
+
+func (drvBuild *DerivationBuildInfo) Env() map[string]string {
+	return drvBuild.env
+}
+
+func (drvBuild *DerivationBuildInfo) BuildFiles() map[string]string {
+	return drvBuild.buildFiles
+}
+
+func (drv *Derivation) SetBuildInfo(
 	platform string, // platform the build is executed on
 	builder string, // builder executable path
 	args []string, // builder args
@@ -84,10 +140,10 @@ func (drv *Derivation) AddBuildInfo(
 	buildFiles map[string]string, // content will be copied into build env as files and pointed to by env vars F_<caps_name>
 ) error {
 	if drv.hashCachedSha256 != nil {
-		return errors.New("AddBuildInfo called but derivation already has a cached hash")
+		return errors.New("SetBuildInfo called but derivation already has a cached hash")
 	}
 	if drv.buildInfo != nil {
-		return errors.New("AddBuildInfo called but derivation already has buildInfo")
+		return errors.New("SetBuildInfo called but derivation already has buildInfo")
 	}
 	// FIXME: deduplicate buildInputs (by hash)
 	// FIXME: ensure that fixed output derivations can only have a single output named "default"

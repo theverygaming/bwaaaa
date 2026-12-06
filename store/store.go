@@ -10,6 +10,7 @@ import "fmt"
 import "crypto/sha256"
 import "hash"
 import "encoding/binary"
+import "bwaaaa/bwaaaa/derivation"
 
 type Store struct {
 	basePath string
@@ -203,7 +204,7 @@ func copyToStore(src string, dst string) error {
 }
 
 func (st *Store) CopyToStore(source string, name string, outputName string, sha256sum []byte) (string, error) {
-	p, err := st.computePath(name, outputName, sha256sum)
+	p, err := st.ComputePath(name, outputName, sha256sum)
 	if err != nil {
 		return p, err
 	}
@@ -222,7 +223,7 @@ func (st *Store) CopyToStore(source string, name string, outputName string, sha2
 }
 
 func (st *Store) GetPath(name string, outputName string, sha256sum []byte) (string, error) {
-	p, err := st.computePath(name, outputName, sha256sum)
+	p, err := st.ComputePath(name, outputName, sha256sum)
 	if err != nil {
 		return p, err
 	}
@@ -233,7 +234,7 @@ func (st *Store) GetPath(name string, outputName string, sha256sum []byte) (stri
 	return p, nil
 }
 
-func (st *Store) computePath(name string, outputName string, sha256sum []byte) (string, error) {
+func (st *Store) ComputePath(name string, outputName string, sha256sum []byte) (string, error) {
 	name, err := st.computeName(name, outputName, sha256sum)
 	if err != nil {
 		return name, err
@@ -249,6 +250,87 @@ func (st *Store) computeName(name string, outputName string, sha256sum []byte) (
 	if outputName != "default" {
 		suffix = "-" + outputName
 	}
+	return st.filenameHash(sha256sum) + "-" + name + suffix, nil
+}
+
+func (st *Store) filenameHash(sha256sum []byte) string {
 	// same alphabet as nix https://nix.dev/manual/nix/2.35/protocols/nix32.html
-	return base32.NewEncoding("0123456789abcdfghijklmnpqrsvwxyz").WithPadding(base32.NoPadding).EncodeToString(sha256sum) + "-" + name + suffix, nil
+	return base32.NewEncoding("0123456789abcdfghijklmnpqrsvwxyz").WithPadding(base32.NoPadding).EncodeToString(sha256sum)
+}
+
+// empty string returned means it doesn't exist in the store and could not be fetched from any binary cache.
+// if it exists the full store path will be returned
+func (st *Store) GetDrvOutput(drv *derivation.Derivation, outputName string) (string, error) {
+	drvHash, err := drv.Hash()
+	if err != nil {
+		return "", err
+	}
+
+	switch drv.OutputMode() {
+	case derivation.OutputContentAddressed:
+		hash, err := st.CAMapLookup(drv.Name(), outputName, drvHash)
+		if err != nil {
+			return "", err
+		}
+		if hash == nil {
+			return "", nil
+		}
+		drvHash = hash
+	case derivation.OutputFixed:
+		drvHash = drv.FixedHashSha256()
+	}
+
+	path, err := st.GetPath(drv.Name(), outputName, drvHash)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil
+		}
+		return "", err
+	}
+	return path, nil
+}
+
+// returns a placeholder path that has the same length as a real store path would have later for easy replacing
+func (st *Store) PlaceholderOutputPath(
+	prefix string,
+	packageName string,
+	outputName string,
+) (string, error) {
+	hasher := sha256.New()
+    var output string
+    if _, err := io.WriteString(hasher, "PlaceholderOutputPath:"); err != nil {
+        return output, err
+    }
+	if _, err := io.WriteString(hasher, packageName); err != nil {
+        return output, err
+    }
+    if _, err := io.WriteString(hasher, outputName); err != nil {
+        return output, err
+    }
+    hash := hasher.Sum(nil)
+
+	var realPathLen int
+	if p, err := st.ComputePath(packageName, outputName, hash); err != nil {
+		return "", err
+	} else {
+		realPathLen = len(p)
+	}
+
+	hashStr := st.filenameHash(hash)
+
+	// we want at least 10 chars of our hash in the output...
+	if len(prefix) + 10 >= realPathLen {
+		return "", errors.New("PlaceholderOutputPath: prefix too long")
+	}
+
+	out := prefix
+	for len(out) < realPathLen {
+		missing := realPathLen - len(out)
+		if missing > len(hashStr) {
+			missing = len(hashStr)
+		}
+		out += hashStr[:missing]
+	}
+
+	return out, nil
 }

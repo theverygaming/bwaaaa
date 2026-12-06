@@ -1,0 +1,403 @@
+package builder;
+
+import "bwaaaa/bwaaaa/derivation"
+import "bwaaaa/bwaaaa/store"
+import "fmt"
+import "strings"
+import "encoding/json"
+import "os"
+import "os/exec"
+import "path"
+import "io"
+import "path/filepath"
+import "io/fs"
+import "bytes"
+import "encoding/base64"
+
+type Builder interface {
+	Build(drv *derivation.Derivation) (string, error)
+}
+
+type OciBuilder struct {
+	store *store.Store
+}
+
+func NewOciBuilder(store *store.Store) (*OciBuilder, error) {
+	return &OciBuilder{
+		store: store,
+	}, nil
+}
+
+func (builder *OciBuilder) Build(drv *derivation.Derivation) (string, error) {
+	paths, err := builder.build(drv, []string{"default"})
+	if err != nil {
+		return "", err
+	}
+	return paths[0], nil
+}
+
+func filesReplaceStrings(targetPath string, replace map[string]string) error {
+	return filepath.WalkDir(targetPath, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+
+		f, err := os.OpenFile(path, os.O_RDWR, 0)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+
+		content, err := io.ReadAll(f)
+		if err != nil {
+			return err
+		}
+
+		for sold, snew := range replace {
+			old := []byte(sold)
+			new := []byte(snew)
+			if len(old) != len(new) {
+				return fmt.Errorf("filesReplaceStrings replace string length mismatch. Only strings with equal lengths can be replaced.")
+			}
+			content = bytes.ReplaceAll(content, old, new)
+		}
+
+		_, err = f.WriteAt(content, 0)
+		if err != nil {
+			return err
+		}
+
+		return nil
+	})
+}
+
+// returns out paths in order of outputs
+func (builder *OciBuilder) build(
+	drv *derivation.Derivation,
+	outputNames []string, // multiple outputs specified here, as (currently not implemented but whatever) one might have to fetch things from a binary cache
+) ([]string, error) {
+	// build/get all runtime dependencies (we need these no matter what!)
+	runtimeInputsOutPaths, err := builder.buildDependencyMap(drv.RuntimeInputs())
+	if err != nil {
+		return nil, err
+	}
+
+	// check if maybe all the outputs we need exist already
+	foundOutPaths := []string{}
+	foundAll := true
+	for _, outputName := range outputNames {
+		path, err := builder.store.GetDrvOutput(drv, outputName)
+		if err != nil {
+			return nil, err
+		}
+		if path == "" {
+			foundAll = false
+			break
+		}
+		foundOutPaths = append(foundOutPaths, path)
+	}
+	if foundAll {
+		return foundOutPaths, nil
+	}
+
+	buildInfo := drv.BuildInfo()
+
+	if buildInfo == nil {
+		return nil, fmt.Errorf("tried building derivation without any BuildInfo (name: %s)", drv.Name())
+	}
+
+	// build/get all build dependencies
+	buildInputsOutPaths, err := builder.buildDependencyMap(buildInfo.BuildInputs())
+	if err != nil {
+		return nil, err
+	}
+
+	if buildInfo.BuildPlatform() != "x86-linux" {
+		return nil, fmt.Errorf("unsupported buildPlatform (%s)", buildInfo.BuildPlatform())
+	}
+
+	tmpd, err := os.MkdirTemp("", "builder")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(tmpd)
+
+	selfOutputs := make(map[string]string) // output placeholder hash -> full placeholder path (inside builder)
+	selfOutputsPlaceholders := make(map[string]string) // output name -> full placeholder path (inside builder)
+	selfOutputDirs := make(map[string]string) // output name -> full path to actual build output directory (outside builder)
+	for _, name := range drv.Outputs() {
+		hash, err := derivation.SelfOutputPlaceholderHash(name)
+		if err != nil {
+			return nil, err
+		}
+		placeholder, err := builder.store.PlaceholderOutputPath("/out/", drv.Name(), name)
+		if err != nil {
+			return nil, err
+		}
+		selfOutputs[hash] = placeholder
+		selfOutputsPlaceholders[name] = placeholder
+		selfOutputDirs[name] = strings.Replace(placeholder, "/out/", path.Join(tmpd, "buildout") + "/", 1)
+	}
+
+	mapReplace := func (replacements map[string]string, str string) string {
+		for key, value := range replacements {
+			str = strings.ReplaceAll(str, key, value)
+		}
+		return str
+	}
+	stringFixup := func (str string) string {
+		str = mapReplace(runtimeInputsOutPaths, str)
+		str = mapReplace(buildInputsOutPaths, str)
+		str = mapReplace(selfOutputs, str)
+		return str
+	}
+
+	builderA := stringFixup(buildInfo.Builder())
+	args := []string{}
+	for _, a := range buildInfo.Args() {
+		args = append(args, stringFixup(a))
+	}
+	env := make(map[string]string)
+	for k, v := range buildInfo.Env() {
+		env[k] = stringFixup(v)
+	}
+	buildFiles := make(map[string]string)
+	for k, v := range buildInfo.BuildFiles() {
+		buildFiles[k] = stringFixup(v)
+	}
+
+	if err := os.Mkdir(path.Join(tmpd, "rootfs"), 0700); err != nil {
+		return nil, err
+	}
+	if err := os.Mkdir(path.Join(tmpd, "buildout"), 0700); err != nil {
+		return nil, err
+	}
+	if err := os.Mkdir(path.Join(tmpd, "buildfiles"), 0700); err != nil {
+		return nil, err
+	}
+	if err := os.Mkdir(path.Join(tmpd, "workdir"), 0700); err != nil {
+		return nil, err
+	}
+
+	buildEnv := []string{}
+
+	for name, content := range buildFiles {
+		p := path.Join("/buildfiles", name)
+		f, err := os.Create(path.Join(tmpd, p))
+		if err != nil {
+			f.Close()
+			return nil, err
+		}
+		_, err = io.WriteString(f, content)
+		if err != nil {
+			f.Close()
+			return nil, err
+		}
+		f.Close()
+		buildEnv = append(buildEnv, "BUILD_FILE_" + strings.ToUpper(name) + "=" + p)
+	}
+
+	containerMounts := []any{
+		map[string]any{
+			"destination": "/out",
+			"source": path.Join(tmpd, "buildout"),
+			"options": []any{
+				"rbind",
+				"rw",
+			},
+		},
+		map[string]any{
+			"destination": "/buildfiles",
+			"source": path.Join(tmpd, "buildfiles"),
+			"options": []any{
+				"rbind",
+				"ro",
+			},
+		},
+		map[string]any{
+			"destination": "/workdir",
+			"source": path.Join(tmpd, "workdir"),
+			"options": []any{
+				"rbind",
+				"rw",
+			},
+		},
+	}
+	for _, p := range runtimeInputsOutPaths {
+		containerMounts = append(containerMounts, map[string]any{
+			"destination": p,
+			"source": p,
+			"options": []any{
+				"rbind",
+				"ro",
+			},
+		})
+	}
+	for _, p := range buildInputsOutPaths {
+		containerMounts = append(containerMounts, map[string]any{
+			"destination": p,
+			"source": p,
+			"options": []any{
+				"rbind",
+				"ro",
+			},
+		})
+	}
+
+	containerSpec := map[string]any{
+		"ociVersion": "0.1.0",
+		"process": map[string]any{
+			"terminal": false,
+			"cwd": "/workdir",
+			"env": buildEnv, // format like environ. ["A=hello", "B=world"]
+			"args": append([]string{builderA}, args...),
+		},
+		"root": map[string]any{
+			"path": path.Join(tmpd, "rootfs"),
+			"readonly": true,
+		},
+		"mounts": containerMounts,
+		"linux": map[string]any{
+			"uidMappings": []any{
+				map[string]any{
+					"containerID": 0,
+					"hostID": 1000, // FIXME: grab current uid?
+					"size": 1,
+				},
+			},
+			"gidMappings": []any{
+				map[string]any{
+					"containerID": 0,
+					"hostID": 1000, // FIXME: grab current gid?
+					"size": 1,
+				},
+			},
+			"namespaces": []any{
+				map[string]any{
+					"type": "pid",
+				},
+				map[string]any{
+					"type": "network",
+				},
+				map[string]any{
+					"type": "mount",
+				},
+				map[string]any{
+					"type": "ipc",
+				},
+				map[string]any{
+					"type": "uts",
+				},
+				map[string]any{
+					"type": "user",
+				},
+				map[string]any{
+					"type": "cgroup",
+				},
+				map[string]any{
+					"type": "time",
+				},
+			},
+		},
+	}
+	jsonBytes, err := json.Marshal(containerSpec)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := os.WriteFile(path.Join(tmpd, "config.json"), jsonBytes, 0600); err != nil {
+		return nil, err
+	}
+
+	defer func () {
+		exec.Command("runc", "delete", "-f", "builder").Run()
+	}()
+	cmd := exec.Command("runc", "run", "-b", tmpd, "builder")
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return nil, err
+	}
+
+
+	outReplace := make(map[string]string)
+	outHashes := make(map[string][]byte)
+	for _, outname := range drv.Outputs() {
+		switch drv.OutputMode() {
+		case derivation.OutputContentAddressed:
+			return nil, fmt.Errorf("CA hash not implemented")
+		case derivation.OutputFixed:
+			hasher, err := store.Hash(selfOutputDirs[outname])
+			if err != nil {
+				return nil, err
+			}
+			hashBytes := hasher.Sum(nil)
+			if !bytes.Equal(hashBytes, drv.FixedHashSha256()) {
+				sExpected := "sha256-" + base64.StdEncoding.EncodeToString(drv.FixedHashSha256())
+				sGot := "sha256-" + base64.StdEncoding.EncodeToString(hashBytes)
+				return nil, fmt.Errorf("builder expected hash %s got: %s", sExpected, sGot)
+			}
+			outHashes[outname] = drv.FixedHashSha256()
+			storePath, err := builder.store.ComputePath(drv.Name(), outname, drv.FixedHashSha256())
+			if err != nil {
+				return nil, err
+			}
+			outReplace[selfOutputsPlaceholders[outname]] = storePath
+		case derivation.OutputInputAddressed:
+			drvHash, err := drv.Hash()
+			if err != nil {
+				return nil, err
+			}
+			outHashes[outname] = drvHash
+			storePath, err := builder.store.ComputePath(drv.Name(), outname, drvHash)
+			if err != nil {
+				return nil, err
+			}
+			outReplace[selfOutputsPlaceholders[outname]] = storePath
+		}
+	}
+
+	if err := filesReplaceStrings(path.Join(tmpd, "buildout"), outReplace); err != nil {
+		return nil, err
+	}
+
+	outStorePaths := make(map[string]string)
+
+	for _, outname := range drv.Outputs() {
+		storePath, err := builder.store.CopyToStore(selfOutputDirs[outname], drv.Name(), outname, outHashes[outname])
+		if err != nil {
+			return nil, err
+		}
+		outStorePaths[outname] = storePath
+	}
+
+	ret := []string{}
+	for _, outname := range outputNames {
+		path, ok := outStorePaths[outname]
+		if !ok {
+			return nil, fmt.Errorf("derivation did not produce output '%s' that was asked for", outname)
+		}
+		ret = append(ret, path)
+	}
+	return ret, nil
+}
+
+// returns map of OutputPlaceholderHash to store path
+func (builder *OciBuilder) buildDependencyMap(deps []*derivation.DerivationDependency) (map[string]string, error) {
+	outPaths := make(map[string]string)
+	for _, depinfo := range deps {
+		ph, err := depinfo.Derivation().OutputPlaceholderHash(depinfo.OutputName())
+		if err != nil {
+			return nil, err
+		}
+		paths, err := builder.build(depinfo.Derivation(), []string{depinfo.OutputName()})
+		if err != nil {
+			return nil, err
+		}
+		outPaths[ph] = paths[0]
+	}
+	return outPaths, nil
+}
