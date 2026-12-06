@@ -1,15 +1,17 @@
 {lib, arch, ...}:
 let
     cfg = lib.attrsets.getAttr arch {
-        x86 = {
+        "x86-linux" = {
             hex0Hash = "sha256-kFyzU6EAMnaxIoEUwdV6/JaO7O7Dr7vlEQO4l7zMJMo=";
             stage0Arch = "x86";
+            M2libcArch = "x86";
             buildPlatform = "x86-linux";
         };
     };
 in
     # bootstrap process derived from https://github.com/NixOS/nixpkgs/blob/ca72e395e5426501bb474eb1f728e6de3ca64926/pkgs/os-specific/linux/minimal-bootstrap/stage0-posix/hex0.nix and https://github.com/NixOS/nixpkgs/blob/ca72e395e5426501bb474eb1f728e6de3ca64926/pkgs/os-specific/linux/minimal-bootstrap/stage0-posix/mescc-tools-boot.nix
     rec {
+        # ---- Phase 0: Download hex0-seed and stage0-posix and verify hex0 can reproduce itself
         hex0_seed = builtins.fetchhttp {
             name = "hex0-seed";
             executable = true;
@@ -33,5 +35,98 @@ in
             ];
             outputMode = "fixed";
             fixedHash = cfg.hex0Hash;
+        };
+        # ---- Phase 1: hex1
+        hex1 = builtins.derivation {
+            name = "hex1";
+            buildPlatform = cfg.buildPlatform;
+            builder = builtins.outPathPlaceholder hex0 "default";
+            args = [ ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/" + cfg.stage0Arch + "/hex1_" + cfg.stage0Arch + ".hex0") (builtins.selfOutPathPlaceholder "default") ];
+            buildInputs = [
+                hex0
+                stage0_posix
+            ];
+            outputMode = "ia"; # FIXME: ca!
+        };
+        # ---- Phase 2: hex2 & catm (file concatenation program. Usage: out in1 .. inN)
+        hex2 = builtins.derivation {
+            name = "hex2";
+            buildPlatform = cfg.buildPlatform;
+            builder = builtins.outPathPlaceholder hex1 "default";
+            args = [ ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/" + cfg.stage0Arch + "/hex2_" + cfg.stage0Arch + ".hex1") (builtins.selfOutPathPlaceholder "default") ];
+            buildInputs = [
+                hex1
+                stage0_posix
+            ];
+            outputMode = "ia"; # FIXME: ca!
+        };
+        catm = builtins.derivation {
+            name = "catm";
+            buildPlatform = cfg.buildPlatform;
+            builder = builtins.outPathPlaceholder hex2 "default";
+            args = [ ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/" + cfg.stage0Arch + "/catm_" + cfg.stage0Arch + ".hex2") (builtins.selfOutPathPlaceholder "default") ];
+            buildInputs = [
+                hex2
+                stage0_posix
+            ];
+            outputMode = "ia"; # FIXME: ca!
+        };
+        # ---- Phase 3: M0
+        M0_src = builtins.derivation {
+            name = "M0-src";
+            buildPlatform = cfg.buildPlatform;
+            builder = builtins.outPathPlaceholder catm "default";
+            args = [ (builtins.selfOutPathPlaceholder "default") ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/M2libc/" + cfg.M2libcArch + "/ELF-" + cfg.M2libcArch + ".hex2") ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/" + cfg.stage0Arch + "/M0_" + cfg.stage0Arch + ".hex2") ];
+            buildInputs = [
+                catm
+                stage0_posix
+            ];
+            outputMode = "ia"; # FIXME: ca!
+        };
+        M0 = builtins.derivation {
+            name = "M0";
+            buildPlatform = cfg.buildPlatform;
+            builder = builtins.outPathPlaceholder hex2 "default";
+            args = [ (builtins.outPathPlaceholder M0_src "default") (builtins.selfOutPathPlaceholder "default") ];
+            buildInputs = [
+                hex2
+                M0_src
+            ];
+            outputMode = "ia"; # FIXME: ca!
+        };
+        # ---- Phase 4: cc_arch
+        cc_arch_hex2src0 = builtins.derivation {
+            name = "cc_arch-hex2src0";
+            buildPlatform = cfg.buildPlatform;
+            builder = builtins.outPathPlaceholder M0 "default";
+            args = [ ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/" + cfg.stage0Arch + "/cc_" + cfg.stage0Arch + ".M1") (builtins.selfOutPathPlaceholder "default") ];
+            buildInputs = [
+                M0
+                stage0_posix
+            ];
+            outputMode = "ia"; # FIXME: ca!
+        };
+        cc_arch_hex2src1 = builtins.derivation {
+            name = "cc_arch-hex2src1";
+            buildPlatform = cfg.buildPlatform;
+            builder = builtins.outPathPlaceholder catm "default";
+            args = [ (builtins.selfOutPathPlaceholder "default") ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/M2libc/" + cfg.M2libcArch + "/ELF-" + cfg.M2libcArch + ".hex2") (builtins.outPathPlaceholder cc_arch_hex2src0 "default") ];
+            buildInputs = [
+                catm
+                stage0_posix
+                cc_arch_hex2src0
+            ];
+            outputMode = "ia"; # FIXME: ca!
+        };
+        cc_arch = builtins.derivation {
+            name = "cc_arch";
+            buildPlatform = cfg.buildPlatform;
+            builder = builtins.outPathPlaceholder hex2 "default";
+            args = [ (builtins.outPathPlaceholder cc_arch_hex2src1 "default") (builtins.selfOutPathPlaceholder "default") ];
+            buildInputs = [
+                hex2
+                cc_arch_hex2src1
+            ];
+            outputMode = "ia"; # FIXME: ca!
         };
     }
