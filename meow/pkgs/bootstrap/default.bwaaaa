@@ -46,7 +46,7 @@ in
                 hex0
                 stage0_posix
             ];
-            outputMode = "ia"; # FIXME: ca!
+            outputMode = "ca";
         };
         # ---- Phase 2: hex2 & catm (file concatenation program. Usage: out in1 .. inN)
         hex2 = builtins.derivation {
@@ -58,7 +58,7 @@ in
                 hex1
                 stage0_posix
             ];
-            outputMode = "ia"; # FIXME: ca!
+            outputMode = "ca";
         };
         catm = builtins.derivation {
             name = "catm";
@@ -69,7 +69,7 @@ in
                 hex2
                 stage0_posix
             ];
-            outputMode = "ia"; # FIXME: ca!
+            outputMode = "ca";
         };
         # ---- Phase 3: M0
         M0_src = builtins.derivation {
@@ -81,7 +81,7 @@ in
                 catm
                 stage0_posix
             ];
-            outputMode = "ia"; # FIXME: ca!
+            outputMode = "ca";
         };
         M0 = builtins.derivation {
             name = "M0";
@@ -92,7 +92,7 @@ in
                 hex2
                 M0_src
             ];
-            outputMode = "ia"; # FIXME: ca!
+            outputMode = "ca";
         };
         # ---- Phase 4: cc_arch
         cc_arch_hex2src0 = builtins.derivation {
@@ -104,7 +104,7 @@ in
                 M0
                 stage0_posix
             ];
-            outputMode = "ia"; # FIXME: ca!
+            outputMode = "ca";
         };
         cc_arch_hex2src1 = builtins.derivation {
             name = "cc_arch-hex2src1";
@@ -116,7 +116,7 @@ in
                 stage0_posix
                 cc_arch_hex2src0
             ];
-            outputMode = "ia"; # FIXME: ca!
+            outputMode = "ca";
         };
         cc_arch = builtins.derivation {
             name = "cc_arch";
@@ -127,6 +127,6 @@ in
                 hex2
                 cc_arch_hex2src1
             ];
-            outputMode = "ia"; # FIXME: ca!
+            outputMode = "ca";
         };
     }
