@@ -203,14 +203,26 @@ func copyToStore(src string, dst string) error {
 	}
 }
 
+func (st *Store) StorePathExists(name string, outputName string, sha256sum []byte) (bool, error) {
+	p, err := st.ComputePath(name, outputName, sha256sum)
+	if err != nil {
+		return false, err
+	}
+	return st.storePathExists(p), nil
+}
+
+func (st *Store) storePathExists(path string) bool {
+	_, err := os.Lstat(path)
+	return err == nil
+}
+
 func (st *Store) CopyToStore(source string, name string, outputName string, sha256sum []byte) (string, error) {
 	p, err := st.ComputePath(name, outputName, sha256sum)
 	if err != nil {
 		return p, err
 	}
 
-	_, err = os.Lstat(p)
-	if err == nil {
+	if st.storePathExists(p) {
 		return p, fmt.Errorf("attempted to copy to existing store path from: %s to: %s", source, p)
 	}
 

@@ -328,7 +328,29 @@ func (builder *OciBuilder) build(
 	for _, outname := range drv.Outputs() {
 		switch drv.OutputMode() {
 		case derivation.OutputContentAddressed:
-			return nil, fmt.Errorf("CA hash not implemented")
+			// FIXME: broken rebuilds, all CA derivations get rebuilt even if technically their inputs are the same if a CA downstream changed cuz the inputs get hashed by their build script
+			// We need a different system for getting a IA & CA hashes for store target at build time. Similar to nix .drv
+			// files maybe! That would also mean we get some sorta interchange format for derivations that's much
+			// easier to handle for different kinds of builders in general?? Maybe?
+			hasher, err := store.Hash(selfOutputDirs[outname])
+			if err != nil {
+				return nil, err
+			}
+			hashBytes := hasher.Sum(nil)
+			outHashes[outname] = hashBytes
+			storePath, err := builder.store.ComputePath(drv.Name(), outname, hashBytes)
+			if err != nil {
+				return nil, err
+			}
+			outReplace[selfOutputsPlaceholders[outname]] = storePath
+			drvHash, err := drv.Hash()
+			if err != nil {
+				return nil, err
+			}
+			// map the input hash to the content hash
+			if err := builder.store.CAMapSave(drv.Name(), outname, drvHash, hashBytes); err != nil {
+				return nil, err
+			}
 		case derivation.OutputFixed:
 			hasher, err := store.Hash(selfOutputDirs[outname])
 			if err != nil {
@@ -367,6 +389,22 @@ func (builder *OciBuilder) build(
 	outStorePaths := make(map[string]string)
 
 	for _, outname := range drv.Outputs() {
+		// in the CA case a store path may exist already since we may have just built the exact same thing. In that case avoid doing the store copy.
+		if drv.OutputMode() == derivation.OutputContentAddressed {
+			exists, err := builder.store.StorePathExists(drv.Name(), outname, outHashes[outname])
+			if err != nil {
+				return nil, err
+			}
+			if exists {
+				storePath, err := builder.store.ComputePath(drv.Name(), outname, outHashes[outname])
+				if err != nil {
+					return nil, err
+				}
+				outStorePaths[outname] = storePath
+				continue
+			}
+		}
+
 		storePath, err := builder.store.CopyToStore(selfOutputDirs[outname], drv.Name(), outname, outHashes[outname])
 		if err != nil {
 			return nil, err
