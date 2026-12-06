@@ -1,0 +1,37 @@
+{lib, arch, ...}:
+let
+    cfg = lib.attrsets.getAttr arch {
+        x86 = {
+            hex0Hash = "sha256-kFyzU6EAMnaxIoEUwdV6/JaO7O7Dr7vlEQO4l7zMJMo=";
+            stage0Arch = "x86";
+            buildPlatform = "x86-linux";
+        };
+    };
+in
+    # bootstrap process derived from https://github.com/NixOS/nixpkgs/blob/ca72e395e5426501bb474eb1f728e6de3ca64926/pkgs/os-specific/linux/minimal-bootstrap/stage0-posix/hex0.nix and https://github.com/NixOS/nixpkgs/blob/ca72e395e5426501bb474eb1f728e6de3ca64926/pkgs/os-specific/linux/minimal-bootstrap/stage0-posix/mescc-tools-boot.nix
+    rec {
+        hex0_seed = builtins.fetchhttp {
+            name = "hex0-seed";
+            executable = true;
+            url = "https://github.com/oriansj/bootstrap-seeds/raw/cedec6b8066d1db229b6c77d42d120a23c6980ed/POSIX/" + cfg.stage0Arch + "/hex0-seed";
+            hash = cfg.hex0Hash;
+        };
+        stage0_posix = builtins.fetchhttp {
+            name = "stage0-posix";
+            tarball = true;
+            url = "https://github.com/oriansj/stage0-posix/releases/download/Release_1.9.1/stage0-posix-1.9.1.tar.gz";
+            hash = "sha256-W6GEhLRefLlMcOQyH8vXXJMNKoAK90ldvUWgl9K1Rps=";
+        };
+        hex0 = builtins.derivation {
+            name = "hex0";
+            buildPlatform = cfg.buildPlatform;
+            builder = builtins.outPathPlaceholder hex0_seed "default";
+            args = [ ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/" + cfg.stage0Arch + "/hex0_" + cfg.stage0Arch + ".hex0") (builtins.selfOutPathPlaceholder "default") ];
+            buildInputs = [
+                hex0_seed
+                stage0_posix
+            ];
+            outputMode = "fixed";
+            fixedHash = cfg.hex0Hash;
+        };
+    }

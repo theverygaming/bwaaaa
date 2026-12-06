@@ -1,4 +1,6 @@
 let
-    bootstrap = builtins.import "meow/pkgs/bootstrap-x86.bwaaaa" {};
+    lib = builtins.import "meow/lib/default.bwaaaa" {};
+    bootstrap = builtins.import "meow/pkgs/bootstrap/default.bwaaaa" {lib = lib; arch = "x86";};
 in
-builtins.abort ((builtins.outPathPlaceholder bootstrap.hex0_seed "default") + " " + (builtins.outPathPlaceholder bootstrap.stage0_posix "default") + " " + (builtins.outPathPlaceholder bootstrap.hex0 "default"))
+#builtins.abort ((builtins.outPathPlaceholder bootstrap.hex0_seed "default") + " " + (builtins.outPathPlaceholder bootstrap.stage0_posix "default") + " " + (builtins.outPathPlaceholder bootstrap.hex0 "default"))
+bootstrap.hex0
