@@ -34,7 +34,8 @@ func hashInt(basePath string, archivePath string, hasher hash.Hash) error {
 	}
 	hashFile := func (basePath string, archivePath string, fullStat os.FileInfo, hasher hash.Hash) error {
 		fullPath := path.Join(basePath, archivePath)
-		if fullStat.Mode().IsRegular() {
+		switch mode := fullStat.Mode(); {
+		case mode.IsRegular():
 			descStr := archivePath + "RegularFile"
 			if isExecutable(fullStat.Mode()) {
 				descStr += "Executable"
@@ -61,8 +62,6 @@ func hashInt(basePath string, archivePath string, hasher hash.Hash) error {
 			}
 
 			return nil
-		}
-		switch fullStat.Mode() {
 		// TODO: handle symlinks here
 		default:
 			return fmt.Errorf("hashFile unsupported mode: %v", fullStat.Mode())
@@ -138,7 +137,8 @@ func copyToStore(src string, dst string) error {
 		return err
 	}
 	copyFile := func (src string, dst string, srcStat os.FileInfo) error {
-		if srcStat.Mode().IsRegular() {
+		switch mode := srcStat.Mode(); {
+		case mode.IsRegular():
 			var dstPerm os.FileMode = 0444 // r--r--r--
 			// executable?
 			if isExecutable(srcStat.Mode()) {
@@ -163,8 +163,6 @@ func copyToStore(src string, dst string) error {
 			}
 
 			return nil
-		}
-		switch srcStat.Mode() {
 		// TODO: handle symlinks here
 		default:
 			return fmt.Errorf("copyFile unsupported mode: %v", srcStat.Mode())
