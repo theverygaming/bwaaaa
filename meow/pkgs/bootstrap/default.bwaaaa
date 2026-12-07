@@ -49,8 +49,8 @@ in
             outputMode = "ca";
         };
         # ---- Phase 2: hex2 & catm (file concatenation program. Usage: out in1 .. inN)
-        hex2 = builtins.derivation {
-            name = "hex2";
+        hex2_0 = builtins.derivation {
+            name = "hex2-0";
             buildPlatform = cfg.buildPlatform;
             builder = builtins.outPathPlaceholder hex1 "default";
             args = [ ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/" + cfg.stage0Arch + "/hex2_" + cfg.stage0Arch + ".hex1") (builtins.selfOutPathPlaceholder "default") ];
@@ -63,10 +63,10 @@ in
         catm = builtins.derivation {
             name = "catm";
             buildPlatform = cfg.buildPlatform;
-            builder = builtins.outPathPlaceholder hex2 "default";
+            builder = builtins.outPathPlaceholder hex2_0 "default";
             args = [ ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/" + cfg.stage0Arch + "/catm_" + cfg.stage0Arch + ".hex2") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                hex2
+                hex2_0
                 stage0_posix
             ];
             outputMode = "ca";
@@ -86,10 +86,10 @@ in
         M0 = builtins.derivation {
             name = "M0";
             buildPlatform = cfg.buildPlatform;
-            builder = builtins.outPathPlaceholder hex2 "default";
+            builder = builtins.outPathPlaceholder hex2_0 "default";
             args = [ (builtins.outPathPlaceholder M0_src "default") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                hex2
+                hex2_0
                 M0_src
             ];
             outputMode = "ca";
@@ -121,10 +121,10 @@ in
         cc_arch = builtins.derivation {
             name = "cc_arch";
             buildPlatform = cfg.buildPlatform;
-            builder = builtins.outPathPlaceholder hex2 "default";
+            builder = builtins.outPathPlaceholder hex2_0 "default";
             args = [ (builtins.outPathPlaceholder cc_arch_hex2src1 "default") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                hex2
+                hex2_0
                 cc_arch_hex2src1
             ];
             outputMode = "ca";
@@ -208,10 +208,10 @@ in
         M2 = builtins.derivation {
             name = "M2";
             buildPlatform = cfg.buildPlatform;
-            builder = builtins.outPathPlaceholder hex2 "default";
+            builder = builtins.outPathPlaceholder hex2_0 "default";
             args = [ (builtins.outPathPlaceholder M2_hex2src1 "default") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                hex2
+                hex2_0
                 M2_hex2src1
             ];
             outputMode = "ca";
@@ -285,10 +285,10 @@ in
         blood_elf0 = builtins.derivation {
             name = "blood-elf0";
             buildPlatform = cfg.buildPlatform;
-            builder = builtins.outPathPlaceholder hex2 "default";
+            builder = builtins.outPathPlaceholder hex2_0 "default";
             args = [ (builtins.outPathPlaceholder blood_elf0_hex2src1 "default") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                hex2
+                hex2_0
                 blood_elf0_hex2src1
             ];
             outputMode = "ca";
