@@ -2,4 +2,4 @@ let
     lib = builtins.import "meow/lib/default.bwaaaa" {};
     bootstrap = builtins.import "meow/pkgs/bootstrap/default.bwaaaa" {lib = lib; arch = "x86-linux";};
 in
-bootstrap.M2
+bootstrap.blood_elf0

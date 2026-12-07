@@ -216,4 +216,81 @@ in
             ];
             outputMode = "ca";
         };
+        # ---- Phase 6: blood-elf-0
+        blood_elf0_M1src0 = builtins.derivation {
+            name = "blood-elf0-M1src0";
+            buildPlatform = cfg.buildPlatform;
+            builder = builtins.outPathPlaceholder M2 "default";
+            args = [
+                "--architecture"
+                (cfg.M2libcArch)
+                "-f"
+                ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/M2libc/" + cfg.M2libcArch + "/linux/bootstrap.c")
+                "-f"
+                ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/M2libc/bootstrappable.c")
+                "-f"
+                ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/mescc-tools/stringify.c")
+                "-f"
+                ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/mescc-tools/blood-elf.c")
+                "--bootstrap-mode"
+                "-o"
+                (builtins.selfOutPathPlaceholder "default")
+            ];
+            buildInputs = [
+                M2
+                stage0_posix
+            ];
+            outputMode = "ca";
+        };
+        blood_elf0_M1src1 = builtins.derivation {
+            name = "blood_elf0-M1src1";
+            buildPlatform = cfg.buildPlatform;
+            builder = builtins.outPathPlaceholder catm "default";
+            args = [
+                (builtins.selfOutPathPlaceholder "default")
+                ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/M2libc/" + cfg.M2libcArch + "/" + cfg.M2libcArch + "_defs.M1")
+                ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/M2libc/" + cfg.M2libcArch + "/libc-core.M1")
+                (builtins.outPathPlaceholder blood_elf0_M1src0 "default")
+            ];
+            buildInputs = [
+                catm
+                stage0_posix
+                blood_elf0_M1src0
+            ];
+            outputMode = "ca";
+        };
+        blood_elf0_hex2src0 = builtins.derivation {
+            name = "blood-elf0-hex2src0";
+            buildPlatform = cfg.buildPlatform;
+            builder = builtins.outPathPlaceholder M0 "default";
+            args = [ (builtins.outPathPlaceholder blood_elf0_M1src1 "default") (builtins.selfOutPathPlaceholder "default") ];
+            buildInputs = [
+                M0
+                blood_elf0_M1src1
+            ];
+            outputMode = "ca";
+        };
+        blood_elf0_hex2src1 = builtins.derivation {
+            name = "blood-elf0-hex2src1";
+            buildPlatform = cfg.buildPlatform;
+            builder = builtins.outPathPlaceholder catm "default";
+            args = [ (builtins.selfOutPathPlaceholder "default") ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/M2libc/" + cfg.M2libcArch + "/ELF-" + cfg.M2libcArch + ".hex2") (builtins.outPathPlaceholder blood_elf0_hex2src0 "default") ];
+            buildInputs = [
+                catm
+                stage0_posix
+                blood_elf0_hex2src0
+            ];
+            outputMode = "ca";
+        };
+        blood_elf0 = builtins.derivation {
+            name = "blood-elf0";
+            buildPlatform = cfg.buildPlatform;
+            builder = builtins.outPathPlaceholder hex2 "default";
+            args = [ (builtins.outPathPlaceholder blood_elf0_hex2src1 "default") (builtins.selfOutPathPlaceholder "default") ];
+            buildInputs = [
+                hex2
+                blood_elf0_hex2src1
+            ];
+            outputMode = "ca";
+        };
     }
