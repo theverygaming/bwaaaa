@@ -855,11 +855,39 @@ func main() {
                         if err != nil {
                             return nil, err
                         }
-                        iD, isDerivation := iF.(*derivation.Derivation)
-                        if !isDerivation {
+
+                        iM, ok := iF.(map[string]*interpreter.Thunk)
+                        if !ok {
                             return nil, fmt.Errorf("derivation called with invalid type for buildInputs element %T: %v", iF, iF)
                         }
-                        buildInputs = append(buildInputs, derivation.NewDependency(iD, "default"))
+
+                        drvT, ok := iM["derivation"]
+                        if !ok {
+                            return nil, fmt.Errorf("derivation called with invalid element for buildInputs (missing derivation key in attrset)")
+                        }
+                        drvF, err := ip.Force(drvT)
+                        if err != nil {
+                            return nil, err
+                        }
+                        drv, ok := drvF.(*derivation.Derivation)
+                        if !ok {
+                            return nil, fmt.Errorf("derivation called with invalid type for buildInputs derivation %T: %v", drvF, drvF)
+                        }
+
+                        outpT, ok := iM["output"]
+                        if !ok {
+                            return nil, fmt.Errorf("derivation called with invalid element for buildInputs (missing output key in attrset)")
+                        }
+                        outpF, err := ip.Force(outpT)
+                        if err != nil {
+                            return nil, err
+                        }
+                        outp, ok := outpF.(string)
+                        if !ok {
+                            return nil, fmt.Errorf("derivation called with invalid type for buildInputs output %T: %v", outpF, outpF)
+                        }
+
+                        buildInputs = append(buildInputs, derivation.NewDependency(drv, outp))
                     }
                 }
 
@@ -880,11 +908,37 @@ func main() {
                         if err != nil {
                             return nil, err
                         }
-                        iD, isDerivation := iF.(*derivation.Derivation)
-                        if !isDerivation {
+                        iM, ok := iF.(map[string]*interpreter.Thunk)
+                        if !ok {
                             return nil, fmt.Errorf("derivation called with invalid type for runtimeInputs element %T: %v", iF, iF)
                         }
-                        runtimeInputs = append(runtimeInputs, derivation.NewDependency(iD, "default"))
+
+                        drvT, ok := iM["derivation"]
+                        if !ok {
+                            return nil, fmt.Errorf("derivation called with invalid element for runtimeInputs (missing derivation key in attrset)")
+                        }
+                        drvF, err := ip.Force(drvT)
+                        if err != nil {
+                            return nil, err
+                        }
+                        drv, ok := drvF.(*derivation.Derivation)
+                        if !ok {
+                            return nil, fmt.Errorf("derivation called with invalid type for runtimeInputs derivation %T: %v", drvF, drvF)
+                        }
+
+                        outpT, ok := iM["output"]
+                        if !ok {
+                            return nil, fmt.Errorf("derivation called with invalid element for runtimeInputs (missing output key in attrset)")
+                        }
+                        outpF, err := ip.Force(outpT)
+                        if err != nil {
+                            return nil, err
+                        }
+                        outp, ok := outpF.(string)
+                        if !ok {
+                            return nil, fmt.Errorf("derivation called with invalid type for runtimeInputs output %T: %v", outpF, outpF)
+                        }
+                        runtimeInputs = append(runtimeInputs, derivation.NewDependency(drv, outp))
                     }
                 }
 

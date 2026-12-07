@@ -30,8 +30,8 @@ in
             builder = builtins.outPathPlaceholder hex0_seed "default";
             args = [ ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/" + cfg.stage0Arch + "/hex0_" + cfg.stage0Arch + ".hex0") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                hex0_seed
-                stage0_posix
+                {derivation = hex0_seed; output = "default";}
+                {derivation = stage0_posix; output = "default";}
             ];
             outputMode = "fixed";
             fixedHash = cfg.hex0Hash;
@@ -43,8 +43,8 @@ in
             builder = builtins.outPathPlaceholder hex0 "default";
             args = [ ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/" + cfg.stage0Arch + "/hex1_" + cfg.stage0Arch + ".hex0") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                hex0
-                stage0_posix
+                {derivation = hex0; output = "default";}
+                {derivation = stage0_posix; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -55,8 +55,8 @@ in
             builder = builtins.outPathPlaceholder hex1 "default";
             args = [ ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/" + cfg.stage0Arch + "/hex2_" + cfg.stage0Arch + ".hex1") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                hex1
-                stage0_posix
+                {derivation = hex1; output = "default";}
+                {derivation = stage0_posix; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -66,8 +66,8 @@ in
             builder = builtins.outPathPlaceholder hex2_0 "default";
             args = [ ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/" + cfg.stage0Arch + "/catm_" + cfg.stage0Arch + ".hex2") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                hex2_0
-                stage0_posix
+                {derivation = hex2_0; output = "default";}
+                {derivation = stage0_posix; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -78,8 +78,8 @@ in
             builder = builtins.outPathPlaceholder catm "default";
             args = [ (builtins.selfOutPathPlaceholder "default") ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/M2libc/" + cfg.M2libcArch + "/ELF-" + cfg.M2libcArch + ".hex2") ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/" + cfg.stage0Arch + "/M0_" + cfg.stage0Arch + ".hex2") ];
             buildInputs = [
-                catm
-                stage0_posix
+                {derivation = catm; output = "default";}
+                {derivation = stage0_posix; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -89,8 +89,8 @@ in
             builder = builtins.outPathPlaceholder hex2_0 "default";
             args = [ (builtins.outPathPlaceholder M0_src "default") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                hex2_0
-                M0_src
+                {derivation = hex2_0; output = "default";}
+                {derivation = M0_src; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -101,8 +101,8 @@ in
             builder = builtins.outPathPlaceholder M0 "default";
             args = [ ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/" + cfg.stage0Arch + "/cc_" + cfg.stage0Arch + ".M1") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                M0
-                stage0_posix
+                {derivation = M0; output = "default";}
+                {derivation = stage0_posix; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -112,9 +112,9 @@ in
             builder = builtins.outPathPlaceholder catm "default";
             args = [ (builtins.selfOutPathPlaceholder "default") ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/M2libc/" + cfg.M2libcArch + "/ELF-" + cfg.M2libcArch + ".hex2") (builtins.outPathPlaceholder cc_arch_hex2src0 "default") ];
             buildInputs = [
-                catm
-                stage0_posix
-                cc_arch_hex2src0
+                {derivation = catm; output = "default";}
+                {derivation = stage0_posix; output = "default";}
+                {derivation = cc_arch_hex2src0; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -124,8 +124,8 @@ in
             builder = builtins.outPathPlaceholder hex2_0 "default";
             args = [ (builtins.outPathPlaceholder cc_arch_hex2src1 "default") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                hex2_0
-                cc_arch_hex2src1
+                {derivation = hex2_0; output = "default";}
+                {derivation = cc_arch_hex2src1; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -149,8 +149,8 @@ in
                 ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/M2-Planet/cc.c")
             ];
             buildInputs = [
-                catm
-                stage0_posix
+                {derivation = catm; output = "default";}
+                {derivation = stage0_posix; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -160,8 +160,8 @@ in
             builder = builtins.outPathPlaceholder cc_arch "default";
             args = [ (builtins.outPathPlaceholder M2_csrc "default") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                cc_arch
-                M2_csrc
+                {derivation = cc_arch; output = "default";}
+                {derivation = M2_csrc; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -176,9 +176,9 @@ in
                 (builtins.outPathPlaceholder M2_M1src0 "default")
             ];
             buildInputs = [
-                catm
-                stage0_posix
-                M2_M1src0
+                {derivation = catm; output = "default";}
+                {derivation = stage0_posix; output = "default";}
+                {derivation = M2_M1src0; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -188,8 +188,8 @@ in
             builder = builtins.outPathPlaceholder M0 "default";
             args = [ (builtins.outPathPlaceholder M2_M1src1 "default") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                M0
-                M2_M1src1
+                {derivation = M0; output = "default";}
+                {derivation = M2_M1src1; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -199,9 +199,9 @@ in
             builder = builtins.outPathPlaceholder catm "default";
             args = [ (builtins.selfOutPathPlaceholder "default") ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/M2libc/" + cfg.M2libcArch + "/ELF-" + cfg.M2libcArch + ".hex2") (builtins.outPathPlaceholder M2_hex2src0 "default") ];
             buildInputs = [
-                catm
-                stage0_posix
-                M2_hex2src0
+                {derivation = catm; output = "default";}
+                {derivation = stage0_posix; output = "default";}
+                {derivation = M2_hex2src0; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -211,8 +211,8 @@ in
             builder = builtins.outPathPlaceholder hex2_0 "default";
             args = [ (builtins.outPathPlaceholder M2_hex2src1 "default") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                hex2_0
-                M2_hex2src1
+                {derivation = hex2_0; output = "default";}
+                {derivation = M2_hex2src1; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -237,8 +237,8 @@ in
                 (builtins.selfOutPathPlaceholder "default")
             ];
             buildInputs = [
-                M2
-                stage0_posix
+                {derivation = M2; output = "default";}
+                {derivation = stage0_posix; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -253,9 +253,9 @@ in
                 (builtins.outPathPlaceholder blood_elf0_M1src0 "default")
             ];
             buildInputs = [
-                catm
-                stage0_posix
-                blood_elf0_M1src0
+                {derivation = catm; output = "default";}
+                {derivation = stage0_posix; output = "default";}
+                {derivation = blood_elf0_M1src0; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -265,8 +265,8 @@ in
             builder = builtins.outPathPlaceholder M0 "default";
             args = [ (builtins.outPathPlaceholder blood_elf0_M1src1 "default") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                M0
-                blood_elf0_M1src1
+                {derivation = M0; output = "default";}
+                {derivation = blood_elf0_M1src1; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -276,9 +276,9 @@ in
             builder = builtins.outPathPlaceholder catm "default";
             args = [ (builtins.selfOutPathPlaceholder "default") ((builtins.outPathPlaceholder stage0_posix "default") + "/stage0-posix-1.9.1/M2libc/" + cfg.M2libcArch + "/ELF-" + cfg.M2libcArch + ".hex2") (builtins.outPathPlaceholder blood_elf0_hex2src0 "default") ];
             buildInputs = [
-                catm
-                stage0_posix
-                blood_elf0_hex2src0
+                {derivation = catm; output = "default";}
+                {derivation = stage0_posix; output = "default";}
+                {derivation = blood_elf0_hex2src0; output = "default";}
             ];
             outputMode = "ca";
         };
@@ -288,8 +288,8 @@ in
             builder = builtins.outPathPlaceholder hex2_0 "default";
             args = [ (builtins.outPathPlaceholder blood_elf0_hex2src1 "default") (builtins.selfOutPathPlaceholder "default") ];
             buildInputs = [
-                hex2_0
-                blood_elf0_hex2src1
+                {derivation = hex2_0; output = "default";}
+                {derivation = blood_elf0_hex2src1; output = "default";}
             ];
             outputMode = "ca";
         };
