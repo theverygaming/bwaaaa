@@ -11,6 +11,7 @@ import "crypto/sha256"
 import "hash"
 import "encoding/binary"
 import "bwaaaa/bwaaaa/derivation"
+import "io/fs"
 
 type Store struct {
 	basePath string
@@ -62,7 +63,23 @@ func hashInt(basePath string, archivePath string, hasher hash.Hash) error {
 			}
 
 			return nil
-		// TODO: handle symlinks here
+		case mode & fs.ModeSymlink != 0:
+			descStr := archivePath + "Symlink"
+
+			linkDest, err := os.Readlink(fullPath)
+			if err != nil {
+				return err
+			}
+			descStr += linkDest
+
+			if err := binary.Write(hasher, binary.LittleEndian, uint64(len(descStr))); err != nil {
+				return err
+			}
+			if _, err := io.WriteString(hasher, descStr); err != nil {
+				return err
+			}
+
+			return nil
 		default:
 			return fmt.Errorf("hashFile unsupported mode: %v", fullStat.Mode())
 		}
@@ -163,7 +180,16 @@ func copyToStore(src string, dst string) error {
 			}
 
 			return nil
-		// TODO: handle symlinks here
+		case mode & fs.ModeSymlink != 0:
+			linkDest, err := os.Readlink(src)
+			if err != nil {
+				return err
+			}
+			if err := os.Symlink(linkDest, dst); err != nil {
+				return err
+			}
+
+			return nil
 		default:
 			return fmt.Errorf("copyFile unsupported mode: %v", srcStat.Mode())
 		}
