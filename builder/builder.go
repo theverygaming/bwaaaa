@@ -46,6 +46,27 @@ func filesReplaceStrings(targetPath string, replace map[string]string) error {
 		if d.IsDir() {
 			return nil
 		}
+		if d.Type() & fs.ModeSymlink != 0 {
+			linkDest, err := os.Readlink(path)
+			if err != nil {
+				return err
+			}
+			for sold, snew := range replace {
+				if len(sold) != len(snew) {
+					return fmt.Errorf("filesReplaceStrings replace string length mismatch. Only strings with equal lengths can be replaced.")
+				}
+				linkDest = strings.ReplaceAll(linkDest, sold, snew)
+			}
+			err = os.Remove(path)
+			if err != nil {
+				return err
+			}
+			err = os.Symlink(linkDest, path)
+			if err != nil {
+				return err
+			}
+			return nil
+		}
 
 		f, err := os.OpenFile(path, os.O_RDWR, 0)
 		if err != nil {
