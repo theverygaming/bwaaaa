@@ -38,7 +38,7 @@ func (builder *OciBuilder) Build(drv *derivation.Derivation) (string, error) {
 	return paths[0], nil
 }
 
-func filesReplaceStrings(targetPath string, replace map[string]string) error {
+func filesReplaceStrings(targetPath string, replace map[string]string, forbiddenStrings []string) error {
 	return filepath.WalkDir(targetPath, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -50,6 +50,11 @@ func filesReplaceStrings(targetPath string, replace map[string]string) error {
 			linkDest, err := os.Readlink(path)
 			if err != nil {
 				return err
+			}
+			for _, s := range forbiddenStrings {
+				if strings.Contains(linkDest, s) {
+					return fmt.Errorf("forbidden string '%s' found in %s", s, path)
+				}
 			}
 			for sold, snew := range replace {
 				if len(sold) != len(snew) {
@@ -77,6 +82,13 @@ func filesReplaceStrings(targetPath string, replace map[string]string) error {
 		content, err := io.ReadAll(f)
 		if err != nil {
 			return err
+		}
+
+		for _, s := range forbiddenStrings {
+			b := []byte(s)
+			if bytes.Contains(content, b) {
+				return fmt.Errorf("forbidden string '%s' found in %s", s, path)
+			}
 		}
 
 		for sold, snew := range replace {
@@ -423,7 +435,12 @@ func (builder *OciBuilder) build(
 		}
 	}
 
-	if err := filesReplaceStrings(path.Join(tmpd, "buildout"), outReplace); err != nil {
+	forbiddenStrings := []string{}
+	for k, v := range buildInputsOutPaths {
+		forbiddenStrings = append(forbiddenStrings, k, v)
+	}
+
+	if err := filesReplaceStrings(path.Join(tmpd, "buildout"), outReplace, forbiddenStrings); err != nil {
 		return nil, err
 	}
 
