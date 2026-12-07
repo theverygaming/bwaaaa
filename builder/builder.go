@@ -13,6 +13,8 @@ import "path/filepath"
 import "io/fs"
 import "bytes"
 import "encoding/base64"
+import "os/user"
+import "strconv"
 
 type Builder interface {
 	Build(drv *derivation.Derivation) (string, error)
@@ -252,6 +254,19 @@ func (builder *OciBuilder) build(
 		})
 	}
 
+	currentUser, err := user.Current()
+	if err != nil {
+		return nil, err
+	}
+	currentUid, err := strconv.ParseInt(currentUser.Uid, 10, 64)
+	if err != nil {
+		return nil, err
+	}
+	currentGid, err := strconv.ParseInt(currentUser.Gid, 10, 64)
+	if err != nil {
+		return nil, err
+	}
+
 	containerSpec := map[string]any{
 		"ociVersion": "0.1.0",
 		"process": map[string]any{
@@ -269,14 +284,14 @@ func (builder *OciBuilder) build(
 			"uidMappings": []any{
 				map[string]any{
 					"containerID": 0,
-					"hostID": 1000, // FIXME: grab current uid?
+					"hostID": currentUid,
 					"size": 1,
 				},
 			},
 			"gidMappings": []any{
 				map[string]any{
 					"containerID": 0,
-					"hostID": 1000, // FIXME: grab current gid?
+					"hostID": currentGid,
 					"size": 1,
 				},
 			},
