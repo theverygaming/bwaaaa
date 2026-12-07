@@ -188,7 +188,7 @@ func (builder *OciBuilder) build(
 
 	for name, content := range buildFiles {
 		p := path.Join("/buildfiles", name)
-		f, err := os.Create(path.Join(tmpd, p))
+		f, err := os.OpenFile(path.Join(tmpd, p), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0770)
 		if err != nil {
 			f.Close()
 			return nil, err
