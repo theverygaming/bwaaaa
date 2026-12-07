@@ -202,6 +202,11 @@ func (builder *OciBuilder) build(
 
 	containerMounts := []any{
 		map[string]any{
+			"destination": "/proc",
+			"source": "proc",
+			"type": "proc",
+		},
+		map[string]any{
 			"destination": "/out",
 			"source": path.Join(tmpd, "buildout"),
 			"options": []any{
