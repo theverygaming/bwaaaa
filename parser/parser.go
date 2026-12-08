@@ -175,7 +175,7 @@ func parse(lex *lexer.Lexer, minBp int) (ast.Expr, error) {
 					}
 					exprNamePtr = &exprName
 					nextToken = lex.Peek()
-					if nextToken.Type == lexer.TokenComma || nextToken.Type == lexer.TokenQuestion {
+					if nextToken.Type == lexer.TokenComma || nextToken.Type == lexer.TokenQuestion || nextToken.Type == lexer.TokenRightBrace {
 						mode = 2
 						goto case0Fallthrough // HACK: The attrset case will fallthrough again if mode == 2 which then leads us to the correct case :DDDD
 					} else {
