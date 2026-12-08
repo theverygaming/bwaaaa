@@ -234,6 +234,10 @@ func (builder *OciBuilder) build(
 		buildEnv = append(buildEnv, "BUILD_FILE_" + strings.ToUpper(name) + "=" + p)
 	}
 
+	for k, v := range env {
+		buildEnv = append(buildEnv, k + "=" + v)
+	}
+
 	containerMounts := []any{
 		map[string]any{
 			"destination": "/proc",
