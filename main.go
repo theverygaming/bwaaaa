@@ -322,7 +322,12 @@ func main() {
                         return nil, fmt.Errorf("getAttr called with unknown arg for index of type %T: %v", argKeyI, argKeyI)
                     }
 
-                    return argAttrs[argKey], nil
+                    value, ok := argAttrs[argKey]
+                    if !ok {
+                        return nil, fmt.Errorf("getAttr: missing key '%s' in %v", argKey, argAttrs)
+                    }
+
+                    return value, nil
                 }), nil
             })),
             "foldl'": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
