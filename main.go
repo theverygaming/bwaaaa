@@ -574,7 +574,7 @@ func main() {
                     }
                     expr, err := parser.Parse(lexer.New(string(content)))
                     if err != nil {
-                        return nil, err
+                        return nil, fmt.Errorf("Parse error when importing %s: %w", abspath, err)
                     }
                     // eval & save to list of imported files
                     val, err = ip.EvalLazy(expr)
