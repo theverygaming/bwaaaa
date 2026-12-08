@@ -291,6 +291,53 @@ func (builder *OciBuilder) build(
 		})
 	}
 
+	containerNamespaces := []any{
+		map[string]any{
+			"type": "pid",
+		},
+		map[string]any{
+			"type": "mount",
+		},
+		map[string]any{
+			"type": "ipc",
+		},
+		map[string]any{
+			"type": "uts",
+		},
+		map[string]any{
+			"type": "user",
+		},
+		map[string]any{
+			"type": "cgroup",
+		},
+		map[string]any{
+			"type": "time",
+		},
+	}
+
+	// only fixed-output derivations get network access
+	// (network access means we do not have a network namespace which means we share one with the host!)
+	if drv.OutputMode() == derivation.OutputFixed {
+		// fix DNS :3
+		if err := os.Mkdir(path.Join(tmpd, "rootfs", "etc"), 0700); err != nil {
+			return nil, err
+		}
+		f, err := os.Create(path.Join(tmpd, "rootfs", "etc", "resolv.conf"))
+		if err != nil {
+			return nil, err
+		}
+		_, err = io.WriteString(f, "nameserver 9.9.9.9\nnameserver 1.1.1.1\nnameserver 8.8.8.8\nnameserver 8.8.4.4\n")
+		if err != nil {
+			f.Close()
+			return nil, err
+		}
+		f.Close()
+	} else {
+		containerNamespaces = append(containerNamespaces, map[string]any{
+			"type": "network",
+		})
+	}
+
 	currentUser, err := user.Current()
 	if err != nil {
 		return nil, err
@@ -332,32 +379,7 @@ func (builder *OciBuilder) build(
 					"size": 1,
 				},
 			},
-			"namespaces": []any{
-				map[string]any{
-					"type": "pid",
-				},
-				map[string]any{
-					"type": "network",
-				},
-				map[string]any{
-					"type": "mount",
-				},
-				map[string]any{
-					"type": "ipc",
-				},
-				map[string]any{
-					"type": "uts",
-				},
-				map[string]any{
-					"type": "user",
-				},
-				map[string]any{
-					"type": "cgroup",
-				},
-				map[string]any{
-					"type": "time",
-				},
-			},
+			"namespaces": containerNamespaces,
 		},
 	}
 	jsonBytes, err := json.Marshal(containerSpec)
