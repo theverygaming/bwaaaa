@@ -362,6 +362,9 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 				return lhs || rhs, nil
 			}
 		case []*Thunk:
+			if node.Op != ast.BinOpAdd {
+				break
+			}
 			rhsF, err = ip.evalForce(node.Rhs, env)
 			if err != nil {
 				return nil, err
