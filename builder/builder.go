@@ -150,7 +150,7 @@ func (builder *OciBuilder) build(
 		return nil, err
 	}
 
-	if buildInfo.BuildPlatform() != "x86-linux" {
+	if !(buildInfo.BuildPlatform() == "x86-linux" || buildInfo.BuildPlatform() == "x86_64-linux") {
 		return nil, fmt.Errorf("unsupported buildPlatform (%s)", buildInfo.BuildPlatform())
 	}
 
