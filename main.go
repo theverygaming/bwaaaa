@@ -1013,6 +1013,10 @@ func main() {
                     if !isString {
                         return nil, fmt.Errorf("derivation called with invalid type for fixedHash arg %T: %v", fixedHashF, fixedHashF)
                     }
+                    if fixedHash == "" {
+                        fixedHash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+                        fmt.Println("derivation: empty hash encountered. Assuming", fixedHash)
+                    }
                     if !strings.HasPrefix(fixedHash, "sha256-") {
                         return nil, fmt.Errorf("derivation called with unsupported fixedHash format %s", fixedHash)
                     }
