@@ -377,6 +377,26 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 			lnew = append(lnew, lhs...)
 			lnew = append(lnew, rhs...)
 			return lnew, nil
+		case map[string]*Thunk:
+			if node.Op != ast.BinOpAdd {
+				break
+			}
+			rhsF, err = ip.evalForce(node.Rhs, env)
+			if err != nil {
+				return nil, err
+			}
+			rhs, ok := rhsF.(map[string]*Thunk)
+			if !ok {
+				break
+			}
+			lnew := make(map[string]*Thunk)
+			for k, v := range lhs {
+				lnew[k] = v
+			}
+			for k, v := range rhs {
+				lnew[k] = v
+			}
+			return lnew, nil
 		}
 		return nil, fmt.Errorf("Could not perform BinOp %v with %T and %T", node.Op, lhs, rhsF)
 	case ast.IfThenElse:
