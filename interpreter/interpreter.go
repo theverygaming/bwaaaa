@@ -270,20 +270,43 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 		}
 		return nil, fmt.Errorf("Could not perform UnaryOp %v with %T", node.Op, rhs)
 	case ast.BinOp:
-		lhs, err := ip.evalForce(node.Lhs, env)
+		lhsF, err := ip.evalForce(node.Lhs, env)
 		if err != nil {
-			return lhs, err
+			return nil, err
 		}
 
-		var rhsF any = nil
+		// fast path for boolean operators (no need to eval rhs)
+		if lhs, ok := lhsF.(bool); ok {
+			switch node.Op {
+			case ast.BinOpBoolAnd:
+				if !lhs {
+					return false, nil
+				}
+			case ast.BinOpBoolOr:
+				if lhs {
+					return true, nil
+				}
+			}
+		}
+
+		rhsF, err := ip.evalForce(node.Rhs, env)
+		if err != nil {
+			return nil, err
+		}
+
+		// null comparisons
+		if lhsF == nil || rhsF == nil {
+			switch node.Op {
+			case ast.BinOpEq:
+				return lhsF == rhsF, nil
+			case ast.BinOpNeq:
+				return lhsF != rhsF, nil
+			}
+		}
 
 		// FIXME: draw the rest of the fucking owl
-		switch lhs := lhs.(type) {
+		switch lhs := lhsF.(type) {
 		case string:
-			rhsF, err = ip.evalForce(node.Rhs, env)
-			if err != nil {
-				return nil, err
-			}
 			rhs, ok := rhsF.(string)
 			if !ok {
 				break
@@ -297,10 +320,6 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 				return lhs != rhs, nil
 			}
 		case int64:
-			rhsF, err = ip.evalForce(node.Rhs, env)
-			if err != nil {
-				return nil, err
-			}
 			rhs, ok := rhsF.(int64)
 			if !ok {
 				break
@@ -330,23 +349,6 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 				return lhs != rhs, nil
 			}
 		case bool:
-			// fast path (no need to eval rhs)
-			switch node.Op {
-			case ast.BinOpBoolAnd:
-				if !lhs {
-					return false, nil
-				}
-			case ast.BinOpBoolOr:
-				if lhs {
-					return true, nil
-				}
-			}
-
-			// need to eval rhs
-			rhsF, err = ip.evalForce(node.Rhs, env)
-			if err != nil {
-				return nil, err
-			}
 			rhs, ok := rhsF.(bool)
 			if !ok {
 				break
@@ -365,10 +367,6 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 			if node.Op != ast.BinOpAdd {
 				break
 			}
-			rhsF, err = ip.evalForce(node.Rhs, env)
-			if err != nil {
-				return nil, err
-			}
 			rhs, ok := rhsF.([]*Thunk)
 			if !ok {
 				break
@@ -380,10 +378,6 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 		case map[string]*Thunk:
 			if node.Op != ast.BinOpAdd {
 				break
-			}
-			rhsF, err = ip.evalForce(node.Rhs, env)
-			if err != nil {
-				return nil, err
 			}
 			rhs, ok := rhsF.(map[string]*Thunk)
 			if !ok {
@@ -398,7 +392,7 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 			}
 			return lnew, nil
 		}
-		return nil, fmt.Errorf("Could not perform BinOp %v with %T and %T", node.Op, lhs, rhsF)
+		return nil, fmt.Errorf("Could not perform BinOp %v with %T and %T", node.Op, lhsF, rhsF)
 	case ast.IfThenElse:
 		// eval the if
 		condValT, err := ip.evalForce(node.If, env)
