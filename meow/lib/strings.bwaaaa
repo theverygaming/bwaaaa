@@ -24,7 +24,7 @@ rec {
     toInt = s: let
         chars = stringToCharList s;
         negative = (lib.lists.first chars) == "-";
-        numChars = if negative then (drop 1 chars) else chars;
+        numChars = if negative then (lib.lists.drop 1 chars) else chars;
     in
     ((if negative then -1 else 1) * (lib.lists.foldl' (acc: elem: (acc * 10) + ((lib.attrsets.getAttr elem asciiTable) - asciiTable."0")) 0 numChars));
     splitString = sep: str: lib.lists.foldl' (acc: elem: if elem == sep then acc + [ "" ] else (lib.lists.dropEnd 1 acc) + [ ((lib.lists.last acc) + elem) ]) [ "" ] (stringToCharList str); # NOTE: only works for single-char separators
