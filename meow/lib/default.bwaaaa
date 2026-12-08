@@ -1,10 +1,11 @@
 { ... }:
 let
-    lib = {
+    imported = {
         strings = builtins.import "./meow/lib/strings.bwaaaa" { lib = lib; };
         lists = builtins.import "./meow/lib/lists.bwaaaa" { lib = lib; };
         attrsets = builtins.import "./meow/lib/attrsets.bwaaaa" { lib = lib; };
-
+    };
+    stuff = {
         max = a: b: if a > b then a else b;
         min = a: b: if a < b then a else b;
 
@@ -12,5 +13,10 @@ let
         toString = builtins.toString;
         warn = builtins.warn;
     };
+    lib = stuff + imported + (
+        imported.strings
+        + imported.lists
+        + imported.attrsets
+    );
 in
 lib
