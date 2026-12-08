@@ -21,6 +21,7 @@ rec {
 
     stringToCharList = s: lib.lists.genList (i: substring i 1 s) (stringLength s);
     concatStrings = list: lib.lists.foldl' (acc: elem: acc + elem) "" list;
+    concatStringsSep = sep: list: lib.lists.foldl' (acc: elem: acc + (if acc != "" then sep else "") + elem) "" list;
     toInt = s: let
         chars = stringToCharList s;
         negative = (lib.lists.first chars) == "-";
