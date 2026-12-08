@@ -686,7 +686,7 @@ func main() {
                 // check if what we expect is already in the store
                 _, err = st.GetPath(name, "default", ExpectedHashBytes)
                 if err == nil {
-                    return derivation.New(name, []string{"default"}, derivation.OutputFixed, ExpectedHashBytes, nil)
+                    return derivation.New(name, []string{"default"}, derivation.OutputFixed, ExpectedHashBytes)
                 }
 
                 // HTTP request
@@ -759,7 +759,7 @@ func main() {
                     return nil, err
                 }
 
-                return derivation.New(name, []string{"default"}, derivation.OutputFixed, storeHashBytes, nil)
+                return derivation.New(name, []string{"default"}, derivation.OutputFixed, storeHashBytes)
             })),
             "derivation": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
                 arg, err := ip.Force(argT)
@@ -838,19 +838,19 @@ func main() {
                     }
                 }
 
-                // get buildInputs arg
-                buildInputs := []*derivation.DerivationDependency{}
-                buildInputsT := argAttrs["buildInputs"]
-                if buildInputsT != nil {
-                    buildInputsF, err := ip.Force(buildInputsT)
+                // get inputs arg
+                inputs := []*derivation.DerivationDependency{}
+                inputsT := argAttrs["inputs"]
+                if inputsT != nil {
+                    inputsF, err := ip.Force(inputsT)
                     if err != nil {
                         return nil, err
                     }
-                    buildInputsL, isThunkList := buildInputsF.([]*interpreter.Thunk)
+                    inputsL, isThunkList := inputsF.([]*interpreter.Thunk)
                     if !isThunkList {
-                        return nil, fmt.Errorf("derivation called with invalid type for buildInputs arg %T: %v", buildInputsF, buildInputsF)
+                        return nil, fmt.Errorf("derivation called with invalid type for inputs arg %T: %v", inputsF, inputsF)
                     }
-                    for _, iT := range buildInputsL {
+                    for _, iT := range inputsL {
                         iF, err := ip.Force(iT)
                         if err != nil {
                             return nil, err
@@ -858,12 +858,12 @@ func main() {
 
                         iM, ok := iF.(map[string]*interpreter.Thunk)
                         if !ok {
-                            return nil, fmt.Errorf("derivation called with invalid type for buildInputs element %T: %v", iF, iF)
+                            return nil, fmt.Errorf("derivation called with invalid type for inputs element %T: %v", iF, iF)
                         }
 
                         drvT, ok := iM["derivation"]
                         if !ok {
-                            return nil, fmt.Errorf("derivation called with invalid element for buildInputs (missing derivation key in attrset)")
+                            return nil, fmt.Errorf("derivation called with invalid element for inputs (missing derivation key in attrset)")
                         }
                         drvF, err := ip.Force(drvT)
                         if err != nil {
@@ -871,12 +871,12 @@ func main() {
                         }
                         drv, ok := drvF.(*derivation.Derivation)
                         if !ok {
-                            return nil, fmt.Errorf("derivation called with invalid type for buildInputs derivation %T: %v", drvF, drvF)
+                            return nil, fmt.Errorf("derivation called with invalid type for inputs derivation %T: %v", drvF, drvF)
                         }
 
                         outpT, ok := iM["output"]
                         if !ok {
-                            return nil, fmt.Errorf("derivation called with invalid element for buildInputs (missing output key in attrset)")
+                            return nil, fmt.Errorf("derivation called with invalid element for inputs (missing output key in attrset)")
                         }
                         outpF, err := ip.Force(outpT)
                         if err != nil {
@@ -884,61 +884,10 @@ func main() {
                         }
                         outp, ok := outpF.(string)
                         if !ok {
-                            return nil, fmt.Errorf("derivation called with invalid type for buildInputs output %T: %v", outpF, outpF)
+                            return nil, fmt.Errorf("derivation called with invalid type for inputs output %T: %v", outpF, outpF)
                         }
 
-                        buildInputs = append(buildInputs, derivation.NewDependency(drv, outp))
-                    }
-                }
-
-                // get runtimeInputs arg
-                runtimeInputs := []*derivation.DerivationDependency{}
-                runtimeInputsT := argAttrs["runtimeInputs"]
-                if runtimeInputsT != nil {
-                    runtimeInputsF, err := ip.Force(runtimeInputsT)
-                    if err != nil {
-                        return nil, err
-                    }
-                    runtimeInputsL, isThunkList := runtimeInputsF.([]*interpreter.Thunk)
-                    if !isThunkList {
-                        return nil, fmt.Errorf("derivation called with invalid type for runtimeInputs arg %T: %v", runtimeInputsF, runtimeInputsF)
-                    }
-                    for _, iT := range runtimeInputsL {
-                        iF, err := ip.Force(iT)
-                        if err != nil {
-                            return nil, err
-                        }
-                        iM, ok := iF.(map[string]*interpreter.Thunk)
-                        if !ok {
-                            return nil, fmt.Errorf("derivation called with invalid type for runtimeInputs element %T: %v", iF, iF)
-                        }
-
-                        drvT, ok := iM["derivation"]
-                        if !ok {
-                            return nil, fmt.Errorf("derivation called with invalid element for runtimeInputs (missing derivation key in attrset)")
-                        }
-                        drvF, err := ip.Force(drvT)
-                        if err != nil {
-                            return nil, err
-                        }
-                        drv, ok := drvF.(*derivation.Derivation)
-                        if !ok {
-                            return nil, fmt.Errorf("derivation called with invalid type for runtimeInputs derivation %T: %v", drvF, drvF)
-                        }
-
-                        outpT, ok := iM["output"]
-                        if !ok {
-                            return nil, fmt.Errorf("derivation called with invalid element for runtimeInputs (missing output key in attrset)")
-                        }
-                        outpF, err := ip.Force(outpT)
-                        if err != nil {
-                            return nil, err
-                        }
-                        outp, ok := outpF.(string)
-                        if !ok {
-                            return nil, fmt.Errorf("derivation called with invalid type for runtimeInputs output %T: %v", outpF, outpF)
-                        }
-                        runtimeInputs = append(runtimeInputs, derivation.NewDependency(drv, outp))
+                        inputs = append(inputs, derivation.NewDependency(drv, outp))
                     }
                 }
 
@@ -1068,11 +1017,11 @@ func main() {
                     }
                 }
 
-                drv, err := derivation.New(name, outputs, outputMode, fixedHashSha256, runtimeInputs)
+                drv, err := derivation.New(name, outputs, outputMode, fixedHashSha256)
                 if err != nil {
                     return nil, err
                 }
-                err = drv.SetBuildInfo(buildPlatform, builder, args, buildInputs, env, buildFiles)
+                err = drv.SetBuildInfo(buildPlatform, builder, args, inputs, env, buildFiles)
                 if err != nil {
                     return nil, err
                 }

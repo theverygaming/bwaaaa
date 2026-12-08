@@ -38,7 +38,7 @@ func (builder *OciBuilder) Build(drv *derivation.Derivation) (string, error) {
 	return paths[0], nil
 }
 
-func filesReplaceStrings(targetPath string, replace map[string]string, forbiddenStrings []string) error {
+func postBuildPrep(targetPath string, replace map[string]string, detectStrings map[string]bool) error {
 	return filepath.WalkDir(targetPath, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -51,14 +51,17 @@ func filesReplaceStrings(targetPath string, replace map[string]string, forbidden
 			if err != nil {
 				return err
 			}
-			for _, s := range forbiddenStrings {
+			for s, seen := range detectStrings {
+				if seen {
+					continue
+				}
 				if strings.Contains(linkDest, s) {
-					return fmt.Errorf("forbidden string '%s' found in %s", s, path)
+					detectStrings[s] = true
 				}
 			}
 			for sold, snew := range replace {
 				if len(sold) != len(snew) {
-					return fmt.Errorf("filesReplaceStrings replace string length mismatch. Only strings with equal lengths can be replaced.")
+					return fmt.Errorf("postBuildPrep replace string length mismatch. Only strings with equal lengths can be replaced.")
 				}
 				linkDest = strings.ReplaceAll(linkDest, sold, snew)
 			}
@@ -84,10 +87,13 @@ func filesReplaceStrings(targetPath string, replace map[string]string, forbidden
 			return err
 		}
 
-		for _, s := range forbiddenStrings {
+		for s, seen := range detectStrings {
+			if seen {
+				continue
+			}
 			b := []byte(s)
 			if bytes.Contains(content, b) {
-				return fmt.Errorf("forbidden string '%s' found in %s", s, path)
+				detectStrings[s] = true
 			}
 		}
 
@@ -95,7 +101,7 @@ func filesReplaceStrings(targetPath string, replace map[string]string, forbidden
 			old := []byte(sold)
 			new := []byte(snew)
 			if len(old) != len(new) {
-				return fmt.Errorf("filesReplaceStrings replace string length mismatch. Only strings with equal lengths can be replaced.")
+				return fmt.Errorf("postBuildPrep replace string length mismatch. Only strings with equal lengths can be replaced.")
 			}
 			content = bytes.ReplaceAll(content, old, new)
 		}
@@ -114,12 +120,6 @@ func (builder *OciBuilder) build(
 	drv *derivation.Derivation,
 	outputNames []string, // multiple outputs specified here, as (currently not implemented but whatever) one might have to fetch things from a binary cache
 ) ([]string, error) {
-	// build/get all runtime dependencies (we need these no matter what!)
-	runtimeInputsOutPaths, err := builder.buildDependencyMap(drv.RuntimeInputs())
-	if err != nil {
-		return nil, err
-	}
-
 	// check if maybe all the outputs we need exist already
 	foundOutPaths := []string{}
 	foundAll := true
@@ -145,7 +145,7 @@ func (builder *OciBuilder) build(
 	}
 
 	// build/get all build dependencies
-	buildInputsOutPaths, err := builder.buildDependencyMap(buildInfo.BuildInputs())
+	inputsOutPaths, err := builder.buildDependencyMap(buildInfo.Inputs())
 	if err != nil {
 		return nil, err
 	}
@@ -184,8 +184,7 @@ func (builder *OciBuilder) build(
 		return str
 	}
 	stringFixup := func (str string) string {
-		str = mapReplace(runtimeInputsOutPaths, str)
-		str = mapReplace(buildInputsOutPaths, str)
+		str = mapReplace(inputsOutPaths, str)
 		str = mapReplace(selfOutputs, str)
 		return str
 	}
@@ -266,17 +265,7 @@ func (builder *OciBuilder) build(
 			},
 		},
 	}
-	for _, p := range runtimeInputsOutPaths {
-		containerMounts = append(containerMounts, map[string]any{
-			"destination": p,
-			"source": p,
-			"options": []any{
-				"rbind",
-				"ro",
-			},
-		})
-	}
-	for _, p := range buildInputsOutPaths {
+	for _, p := range inputsOutPaths {
 		containerMounts = append(containerMounts, map[string]any{
 			"destination": p,
 			"source": p,
@@ -435,15 +424,6 @@ func (builder *OciBuilder) build(
 		}
 	}
 
-	forbiddenStrings := []string{}
-	for k, v := range buildInputsOutPaths {
-		forbiddenStrings = append(forbiddenStrings, k, v)
-	}
-
-	if err := filesReplaceStrings(path.Join(tmpd, "buildout"), outReplace, forbiddenStrings); err != nil {
-		return nil, err
-	}
-
 	outStorePaths := make(map[string]string)
 
 	for _, outname := range drv.Outputs() {
@@ -460,6 +440,21 @@ func (builder *OciBuilder) build(
 				}
 				outStorePaths[outname] = storePath
 				continue
+			}
+		}
+
+		// do output prep and dependency detection
+		detectStrings := make(map[string]bool)
+		for _, v := range inputsOutPaths {
+			detectStrings[v] = false
+		}
+		if err := postBuildPrep(selfOutputDirs[outname], outReplace, detectStrings); err != nil {
+			return nil, err
+		}
+		for k, v := range detectStrings {
+			if v {
+				// TODO: store dependency information in the store
+				fmt.Println("builder debug: detected dependency: ", k)
 			}
 		}
 

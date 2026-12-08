@@ -21,7 +21,6 @@ type Derivation struct {
     outputs []string
     outputMode DerivationOutputMode
     fixedHashSha256 []byte // for outputMode=OutputFixed specifically
-	runtimeInputs []*DerivationDependency // build-time and runtime inputs
     buildInfo *DerivationBuildInfo // optional. Sometimes derivations may have no build information attached to them.
     hashCachedSha256 []byte // cached hash
 }
@@ -42,10 +41,6 @@ func (drv *Derivation) Outputs() []string {
 
 func (drv *Derivation) OutputMode() DerivationOutputMode {
 	return drv.outputMode
-}
-
-func (drv *Derivation) RuntimeInputs() []*DerivationDependency {
-	return drv.runtimeInputs
 }
 
 func (drv *Derivation) BuildInfo() *DerivationBuildInfo {
@@ -78,20 +73,17 @@ func New(
 	outputs []string,
 	outputMode DerivationOutputMode,
 	fixedHashSha256 []byte, // nil for non-fixed derivation
-	runtimeInputs []*DerivationDependency, // build-time and runtime inputs
 ) (*Derivation, error) {
 	if outputMode != OutputFixed && fixedHashSha256 != nil {
 		return nil, errors.New("a non-fixed output derivation may not have a fixed hash")
 	} else if outputMode == OutputFixed && len(fixedHashSha256) != 32 {
 		return nil, errors.New("fixed output derivation: missing or invalid hash")
 	}
-	// FIXME: deduplicate runtimeInputs (by hash)
 	drv := &Derivation{
 		name: name,
 		outputs: outputs,
 		outputMode: outputMode,
 		fixedHashSha256: fixedHashSha256,
-		runtimeInputs: runtimeInputs,
 		buildInfo: nil,
 		hashCachedSha256: nil,
 	}
@@ -102,7 +94,7 @@ type DerivationBuildInfo struct {
     buildPlatform string // platform the build is executed on
     builder string // builder executable path
     args []string // builder args
-    buildInputs []*DerivationDependency // build-time only inputs
+    inputs []*DerivationDependency // build-time inputs, runtime dependencies will be determined after build
     env map[string]string
     buildFiles map[string]string // content will be copied into build env as files and pointed to by env vars F_<caps_name>
 }
@@ -119,8 +111,8 @@ func (drvBuild *DerivationBuildInfo) Args() []string {
 	return drvBuild.args
 }
 
-func (drvBuild *DerivationBuildInfo) BuildInputs() []*DerivationDependency {
-	return drvBuild.buildInputs
+func (drvBuild *DerivationBuildInfo) Inputs() []*DerivationDependency {
+	return drvBuild.inputs
 }
 
 func (drvBuild *DerivationBuildInfo) Env() map[string]string {
@@ -135,7 +127,7 @@ func (drv *Derivation) SetBuildInfo(
 	platform string, // platform the build is executed on
 	builder string, // builder executable path
 	args []string, // builder args
-	buildInputs []*DerivationDependency, // build-time only inputs
+	inputs []*DerivationDependency,
 	env map[string]string,
 	buildFiles map[string]string, // content will be copied into build env as files and pointed to by env vars F_<caps_name>
 ) error {
@@ -145,13 +137,13 @@ func (drv *Derivation) SetBuildInfo(
 	if drv.buildInfo != nil {
 		return errors.New("SetBuildInfo called but derivation already has buildInfo")
 	}
-	// FIXME: deduplicate buildInputs (by hash)
+	// FIXME: deduplicate inputs (by hash)
 	// FIXME: ensure that fixed output derivations can only have a single output named "default"
 	drv.buildInfo = &DerivationBuildInfo{
 		buildPlatform: platform,
 		builder: builder,
 		args: args,
-		buildInputs: buildInputs,
+		inputs: inputs,
 		env: env,
 		buildFiles: buildFiles,
 	}
@@ -185,25 +177,6 @@ func (drv *Derivation) Hash() ([]byte, error) {
             return nil, err
         }
     }
-	if err := binary.Write(hasher, binary.LittleEndian, uint64(len(drv.runtimeInputs))); err != nil {
-		return nil, err
-	}
-	runtimeInputsHashes := [][]byte{}
-	for _, i := range drv.runtimeInputs {
-		hash, err := i.Hash()
-		if err != nil {
-			return nil, err
-		}
-		runtimeInputsHashes = append(runtimeInputsHashes, hash)
-	}
-	sort.Slice(runtimeInputsHashes, func(i int, j int) bool {
-		return bytes.Compare(runtimeInputsHashes[i], runtimeInputsHashes[j]) < 0
-	})
-	for _, i := range runtimeInputsHashes {
-		if _, err := hasher.Write(i); err != nil {
-			return nil, err
-		}
-	}
     if drv.buildInfo != nil {
         if _, err := io.WriteString(hasher, drv.buildInfo.buildPlatform); err != nil {
             return nil, err
@@ -219,21 +192,21 @@ func (drv *Derivation) Hash() ([]byte, error) {
                 return nil, err
             }
         }
-        if err := binary.Write(hasher, binary.LittleEndian, uint64(len(drv.buildInfo.buildInputs))); err != nil {
+        if err := binary.Write(hasher, binary.LittleEndian, uint64(len(drv.buildInfo.inputs))); err != nil {
             return nil, err
         }
-        buildInputsHashes := [][]byte{}
-        for _, i := range drv.buildInfo.buildInputs {
+        inputsHashes := [][]byte{}
+        for _, i := range drv.buildInfo.inputs {
             hash, err := i.Hash()
             if err != nil {
                 return nil, err
             }
-            buildInputsHashes = append(buildInputsHashes, hash)
+            inputsHashes = append(inputsHashes, hash)
         }
-        sort.Slice(buildInputsHashes, func(i int, j int) bool {
-            return bytes.Compare(buildInputsHashes[i], buildInputsHashes[j]) < 0
+        sort.Slice(inputsHashes, func(i int, j int) bool {
+            return bytes.Compare(inputsHashes[i], inputsHashes[j]) < 0
         })
-        for _, i := range buildInputsHashes {
+        for _, i := range inputsHashes {
             if _, err := hasher.Write(i); err != nil {
                 return nil, err
             }
