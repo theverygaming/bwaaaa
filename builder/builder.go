@@ -225,7 +225,6 @@ func (builder *OciBuilder) build(
 		p := path.Join("/buildfiles", name)
 		f, err := os.OpenFile(path.Join(tmpd, p), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0770)
 		if err != nil {
-			f.Close()
 			return nil, err
 		}
 		_, err = io.WriteString(f, content)
