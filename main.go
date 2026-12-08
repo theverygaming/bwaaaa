@@ -689,9 +689,9 @@ func main() {
                 }
 
                 // check if what we expect is already in the store
-                _, err = st.GetPath(name, "default", ExpectedHashBytes)
+                _, err = st.GetPath(name, "out", ExpectedHashBytes)
                 if err == nil {
-                    return derivation.New(name, []string{"default"}, derivation.OutputFixed, ExpectedHashBytes)
+                    return derivation.New(name, []string{"out"}, derivation.OutputFixed, ExpectedHashBytes)
                 }
 
                 // HTTP request
@@ -759,12 +759,12 @@ func main() {
                     return nil, fmt.Errorf("fetchhttp expected hash %s got: %s", hash, hashGot)
                 }
 
-                _, err = st.CopyToStore(tmpPath, name, "default", storeHashBytes)
+                _, err = st.CopyToStore(tmpPath, name, "out", storeHashBytes)
                 if err != nil {
                     return nil, err
                 }
 
-                return derivation.New(name, []string{"default"}, derivation.OutputFixed, storeHashBytes)
+                return derivation.New(name, []string{"out"}, derivation.OutputFixed, storeHashBytes)
             })),
             "derivation": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
                 arg, err := ip.Force(argT)
@@ -920,7 +920,7 @@ func main() {
                         outputs = append(outputs, iS)
                     }
                 } else {
-                    outputs = append(outputs, "default")
+                    outputs = append(outputs, "out")
                 }
 
                 // get env arg

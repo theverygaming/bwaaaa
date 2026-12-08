@@ -13,7 +13,7 @@ type DerivationOutputMode int
 const (
     OutputInputAddressed DerivationOutputMode = iota
     OutputContentAddressed
-    OutputFixed // NOTE: fixed output derivations can only have a single output named "default"
+    OutputFixed // NOTE: fixed output derivations can only have a single output
 )
 
 type Derivation struct {
@@ -138,7 +138,7 @@ func (drv *Derivation) SetBuildInfo(
 		return errors.New("SetBuildInfo called but derivation already has buildInfo")
 	}
 	// FIXME: deduplicate inputs (by hash)
-	// FIXME: ensure that fixed output derivations can only have a single output named "default"
+	// FIXME: ensure that fixed output derivations can only have a single output
 	drv.buildInfo = &DerivationBuildInfo{
 		buildPlatform: platform,
 		builder: builder,

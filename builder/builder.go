@@ -31,7 +31,7 @@ func NewOciBuilder(store *store.Store) (*OciBuilder, error) {
 }
 
 func (builder *OciBuilder) Build(drv *derivation.Derivation) (string, error) {
-	paths, err := builder.build(drv, []string{"default"})
+	paths, err := builder.build(drv, []string{"out"})
 	if err != nil {
 		return "", err
 	}

@@ -283,7 +283,7 @@ func (st *Store) computeName(name string, outputName string, sha256sum []byte) (
 		return "", errors.New("sha256sum is not 32 bytes")
 	}
 	suffix := ""
-	if outputName != "default" {
+	if outputName != "out" {
 		suffix = "-" + outputName
 	}
 	return st.filenameHash(sha256sum) + "-" + name + suffix, nil
