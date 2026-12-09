@@ -297,7 +297,7 @@ func (st *Store) filenameHash(sha256sum []byte) string {
 // empty string returned means it doesn't exist in the store and could not be fetched from any binary cache.
 // if it exists the full store path will be returned
 func (st *Store) GetDrvOutput(drv *derivation.Derivation, outputName string) (string, error) {
-	drvHash, err := drv.Hash()
+	drvHash, err := drv.EarlyHash()
 	if err != nil {
 		return "", err
 	}

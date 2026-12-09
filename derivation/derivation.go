@@ -150,7 +150,7 @@ func (drv *Derivation) SetBuildInfo(
 	return nil
 }
 
-func (drv *Derivation) Hash() ([]byte, error) {
+func (drv *Derivation) EarlyHash() ([]byte, error) {
     if len(drv.hashCachedSha256) == 32 {
         return drv.hashCachedSha256, nil
     }
@@ -197,7 +197,7 @@ func (drv *Derivation) Hash() ([]byte, error) {
         }
         inputsHashes := [][]byte{}
         for _, i := range drv.buildInfo.inputs {
-            hash, err := i.Hash()
+            hash, err := i.EarlyHash()
             if err != nil {
                 return nil, err
             }
@@ -241,7 +241,7 @@ func (drv *Derivation) Hash() ([]byte, error) {
 }
 
 
-func (dep *DerivationDependency) Hash() ([]byte, error) {
+func (dep *DerivationDependency) EarlyHash() ([]byte, error) {
     if len(dep.hashCachedSha256) == 32 {
         return dep.hashCachedSha256, nil
     }
@@ -253,7 +253,7 @@ func (dep *DerivationDependency) Hash() ([]byte, error) {
     if _, err := io.WriteString(hasher, dep.outputName); err != nil {
         return nil, err
     }
-	drvHash, err := dep.derivation.Hash()
+	drvHash, err := dep.derivation.EarlyHash()
 	if err != nil {
 		return nil, err
 	}
@@ -268,7 +268,7 @@ func (dep *DerivationDependency) Hash() ([]byte, error) {
 
 func (drv *Derivation) OutputPlaceholderHash(outputName string) (string, error) {
     var output string
-    hash, err := drv.Hash()
+    hash, err := drv.EarlyHash()
     if err != nil {
         return output, err
     }

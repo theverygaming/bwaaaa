@@ -410,7 +410,7 @@ func (builder *OciBuilder) build(
 				return nil, err
 			}
 			outReplace[selfOutputsPlaceholders[outname]] = storePath
-			drvHash, err := drv.Hash()
+			drvHash, err := drv.EarlyHash()
 			if err != nil {
 				return nil, err
 			}
@@ -436,7 +436,7 @@ func (builder *OciBuilder) build(
 			}
 			outReplace[selfOutputsPlaceholders[outname]] = storePath
 		case derivation.OutputInputAddressed:
-			drvHash, err := drv.Hash()
+			drvHash, err := drv.EarlyHash()
 			if err != nil {
 				return nil, err
 			}
