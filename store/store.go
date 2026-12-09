@@ -12,6 +12,7 @@ import "hash"
 import "encoding/binary"
 import "bwaaaa/bwaaaa/derivation"
 import "io/fs"
+import "bwaaaa/bwaaaa/recipe"
 
 type Store struct {
 	basePath string
@@ -296,24 +297,32 @@ func (st *Store) filenameHash(sha256sum []byte) string {
 
 // empty string returned means it doesn't exist in the store and could not be fetched from any binary cache.
 // if it exists the full store path will be returned
-func (st *Store) GetDrvOutput(drv *derivation.Derivation, outputName string) (string, error) {
-	drvHash, err := drv.EarlyHash()
-	if err != nil {
-		return "", err
-	}
-
-	switch drv.OutputMode() {
-	case derivation.OutputContentAddressed:
-		hash, err := st.CAMapLookup(drv.Name(), outputName, drvHash)
+// for some most derivation types a recipe MUST be specified (otherwise they cannot be hashed).
+// The recipe may be nil, in which case those derivation types will always "not exist" in the store
+func (st *Store) GetDrvOutput(drv *derivation.Derivation, rec *recipe.Recipe, outputName string) (string, error) {
+	var drvHash []byte = nil
+	
+	if drv.OutputMode() == derivation.OutputFixed {
+		drvHash = drv.FixedHashSha256()
+	} else if rec != nil {
+		var err error = nil
+		drvHash, err = rec.Hash()
 		if err != nil {
 			return "", err
 		}
-		if hash == nil {
-			return "", nil
+
+		switch drv.OutputMode() {
+		case derivation.OutputContentAddressed:
+			hash, err := st.CAMapLookup(drv.Name(), outputName, drvHash)
+			if err != nil {
+				return "", err
+			}
+			drvHash = hash
 		}
-		drvHash = hash
-	case derivation.OutputFixed:
-		drvHash = drv.FixedHashSha256()
+	}
+
+	if len(drvHash) == 0 {
+		return "", nil
 	}
 
 	path, err := st.GetPath(drv.Name(), outputName, drvHash)

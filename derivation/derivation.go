@@ -96,7 +96,7 @@ type DerivationBuildInfo struct {
     args []string // builder args
     inputs []*DerivationDependency // build-time inputs, runtime dependencies will be determined after build
     env map[string]string
-    buildFiles map[string]string // content will be copied into build env as files and pointed to by env vars F_<caps_name>
+    buildFiles map[string]string // content will be copied into build env as files and pointed to by env vars BUILD_FILE_<caps_name>
 }
 
 func (drvBuild *DerivationBuildInfo) BuildPlatform() string {

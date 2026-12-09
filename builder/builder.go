@@ -15,6 +15,7 @@ import "bytes"
 import "encoding/base64"
 import "os/user"
 import "strconv"
+import "bwaaaa/bwaaaa/recipe"
 
 type Builder interface {
 	Build(drv *derivation.Derivation) (string, error)
@@ -121,37 +122,22 @@ func (builder *OciBuilder) build(
 	outputNames []string, // multiple outputs specified here, as (currently not implemented but whatever) one might have to fetch things from a binary cache
 ) ([]string, error) {
 	// check if maybe all the outputs we need exist already
-	foundOutPaths := []string{}
-	foundAll := true
-	for _, outputName := range outputNames {
-		path, err := builder.store.GetDrvOutput(drv, outputName)
-		if err != nil {
-			return nil, err
-		}
-		if path == "" {
-			foundAll = false
-			break
-		}
-		foundOutPaths = append(foundOutPaths, path)
+	foundAll, foundOutPaths, err := builder.checkAllOutputsExist(drv, nil, outputNames)
+	if err != nil {
+		return nil, err
 	}
 	if foundAll {
 		return foundOutPaths, nil
 	}
 
-	buildInfo := drv.BuildInfo()
-
-	if buildInfo == nil {
+	if drv.BuildInfo() == nil {
 		return nil, fmt.Errorf("tried building derivation without any BuildInfo (name: %s)", drv.Name())
 	}
 
 	// build/get all build dependencies
-	inputsOutPaths, err := builder.buildDependencyMap(buildInfo.Inputs())
+	inputsOutPaths, err := builder.buildDependencyMap(drv.BuildInfo().Inputs())
 	if err != nil {
 		return nil, err
-	}
-
-	if !(buildInfo.BuildPlatform() == "x86-linux" || buildInfo.BuildPlatform() == "x86_64-linux") {
-		return nil, fmt.Errorf("unsupported buildPlatform (%s)", buildInfo.BuildPlatform())
 	}
 
 	tmpd, err := os.MkdirTemp("", "builder")
@@ -159,6 +145,18 @@ func (builder *OciBuilder) build(
 		return nil, err
 	}
 	defer os.RemoveAll(tmpd)
+	if err := os.Mkdir(path.Join(tmpd, "rootfs"), 0700); err != nil {
+		return nil, err
+	}
+	if err := os.Mkdir(path.Join(tmpd, "buildout"), 0700); err != nil {
+		return nil, err
+	}
+	if err := os.Mkdir(path.Join(tmpd, "buildfiles"), 0700); err != nil {
+		return nil, err
+	}
+	if err := os.Mkdir(path.Join(tmpd, "workdir"), 0700); err != nil {
+		return nil, err
+	}
 
 	selfOutputs := make(map[string]string) // output placeholder hash -> full placeholder path (inside builder)
 	selfOutputsPlaceholders := make(map[string]string) // output name -> full placeholder path (inside builder)
@@ -183,58 +181,54 @@ func (builder *OciBuilder) build(
 		}
 		return str
 	}
-	stringFixup := func (str string) string {
-		str = mapReplace(inputsOutPaths, str)
-		str = mapReplace(selfOutputs, str)
-		return str
+
+	// build recipe
+	inputPaths := []string{}
+	for _, v := range inputsOutPaths {
+		inputPaths = append(inputPaths, v)
+	}
+	rec, err := recipe.FromDerivation(drv, inputPaths, func(s string) (string, error) {
+		return mapReplace(inputsOutPaths, s), nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
-	builderA := stringFixup(buildInfo.Builder())
+	// check if maybe all the outputs we need exist already
+	foundAll, foundOutPaths, err = builder.checkAllOutputsExist(drv, rec, outputNames)
+	if err != nil {
+		return nil, err
+	}
+	if foundAll {
+		return foundOutPaths, nil
+	}
+
+	if !(rec.BuildPlatform() == "x86-linux" || rec.BuildPlatform() == "x86_64-linux") {
+		return nil, fmt.Errorf("unsupported buildPlatform (%s)", rec.BuildPlatform())
+	}
+
+	builderA := mapReplace(selfOutputs, rec.BuilderPath())
 	args := []string{}
-	for _, a := range buildInfo.Args() {
-		args = append(args, stringFixup(a))
+	for _, a := range rec.Args() {
+		args = append(args, mapReplace(selfOutputs, a))
 	}
-	env := make(map[string]string)
-	for k, v := range buildInfo.Env() {
-		env[k] = stringFixup(v)
-	}
-	buildFiles := make(map[string]string)
-	for k, v := range buildInfo.BuildFiles() {
-		buildFiles[k] = stringFixup(v)
-	}
-
-	if err := os.Mkdir(path.Join(tmpd, "rootfs"), 0700); err != nil {
-		return nil, err
-	}
-	if err := os.Mkdir(path.Join(tmpd, "buildout"), 0700); err != nil {
-		return nil, err
-	}
-	if err := os.Mkdir(path.Join(tmpd, "buildfiles"), 0700); err != nil {
-		return nil, err
-	}
-	if err := os.Mkdir(path.Join(tmpd, "workdir"), 0700); err != nil {
-		return nil, err
-	}
-
 	buildEnv := []string{}
-
-	for name, content := range buildFiles {
-		p := path.Join("/buildfiles", name)
+	for _, e := range rec.Env() {
+		buildEnv = append(buildEnv, e.Key + "=" + mapReplace(selfOutputs, e.Value))
+	}
+	for _, bf := range rec.BuildFiles() {
+		p := path.Join("/buildfiles", bf.Key)
 		f, err := os.OpenFile(path.Join(tmpd, p), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0770)
 		if err != nil {
 			return nil, err
 		}
-		_, err = io.WriteString(f, content)
+		_, err = io.WriteString(f, mapReplace(selfOutputs, bf.Value))
 		if err != nil {
 			f.Close()
 			return nil, err
 		}
 		f.Close()
-		buildEnv = append(buildEnv, "BUILD_FILE_" + strings.ToUpper(name) + "=" + p)
-	}
-
-	for k, v := range env {
-		buildEnv = append(buildEnv, k + "=" + v)
+		buildEnv = append(buildEnv, "BUILD_FILE_" + strings.ToUpper(bf.Key) + "=" + p)
 	}
 
 	containerMounts := []any{
@@ -379,6 +373,7 @@ func (builder *OciBuilder) build(
 		return nil, err
 	}
 
+	fmt.Println("building", drv.Name())
 	defer func () {
 		exec.Command("runc", "delete", "-f", "builder").Run()
 	}()
@@ -395,10 +390,6 @@ func (builder *OciBuilder) build(
 	for _, outname := range drv.Outputs() {
 		switch drv.OutputMode() {
 		case derivation.OutputContentAddressed:
-			// FIXME: broken rebuilds, all CA derivations get rebuilt even if technically their inputs are the same if a CA downstream changed cuz the inputs get hashed by their build script
-			// We need a different system for getting a IA & CA hashes for store target at build time. Similar to nix .drv
-			// files maybe! That would also mean we get some sorta interchange format for derivations that's much
-			// easier to handle for different kinds of builders in general?? Maybe?
 			hasher, err := store.Hash(selfOutputDirs[outname])
 			if err != nil {
 				return nil, err
@@ -410,12 +401,12 @@ func (builder *OciBuilder) build(
 				return nil, err
 			}
 			outReplace[selfOutputsPlaceholders[outname]] = storePath
-			drvHash, err := drv.EarlyHash()
+			recipeHash, err := rec.Hash()
 			if err != nil {
 				return nil, err
 			}
 			// map the input hash to the content hash
-			if err := builder.store.CAMapSave(drv.Name(), outname, drvHash, hashBytes); err != nil {
+			if err := builder.store.CAMapSave(drv.Name(), outname, recipeHash, hashBytes); err != nil {
 				return nil, err
 			}
 		case derivation.OutputFixed:
@@ -436,12 +427,12 @@ func (builder *OciBuilder) build(
 			}
 			outReplace[selfOutputsPlaceholders[outname]] = storePath
 		case derivation.OutputInputAddressed:
-			drvHash, err := drv.EarlyHash()
+			recipeHash, err := rec.Hash()
 			if err != nil {
 				return nil, err
 			}
-			outHashes[outname] = drvHash
-			storePath, err := builder.store.ComputePath(drv.Name(), outname, drvHash)
+			outHashes[outname] = recipeHash
+			storePath, err := builder.store.ComputePath(drv.Name(), outname, recipeHash)
 			if err != nil {
 				return nil, err
 			}
@@ -516,4 +507,23 @@ func (builder *OciBuilder) buildDependencyMap(deps []*derivation.DerivationDepen
 		outPaths[ph] = paths[0]
 	}
 	return outPaths, nil
+}
+
+// checks if all listed outputs for the given derivation exist.
+// returns if they all exist (bool), the paths found, (in order of outputNames specified) ([]string), and an error.
+func (builder *OciBuilder) checkAllOutputsExist(drv *derivation.Derivation, rec *recipe.Recipe, outputNames []string) (bool, []string, error) {
+	foundOutPaths := []string{}
+	foundAll := true
+	for _, outputName := range outputNames {
+		path, err := builder.store.GetDrvOutput(drv, rec, outputName)
+		if err != nil {
+			return false, nil, err
+		}
+		if path == "" {
+			foundAll = false
+			break
+		}
+		foundOutPaths = append(foundOutPaths, path)
+	}
+	return foundAll, foundOutPaths, nil
 }
