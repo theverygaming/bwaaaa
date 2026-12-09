@@ -1,6 +1,6 @@
 { lib, ... }:
-{
-    # extends and fix have been shamelessly lifted from nixpkgs and only slightly modified :3
+rec {
+    # a bunch of these functions been shamelessly lifted from nixpkgs and only slightly modified :3
 
     # Copyright (c) 2003-2026 Eelco Dolstra and the Nixpkgs/NixOS contributors
 
@@ -25,15 +25,15 @@
 
     # from https://github.com/NixOS/nixpkgs/blob/9d48921d71d8118106c58c100d0ca07cdecb6967/lib/fixed-points.nix#L325-L334
     extends =
-    overlay: f:
-    # The result should be thought of as a function, the argument of that function is not an argument to `extends` itself
-    (
-        final:
-        let
-        prev = f final;
-        in
-        prev + overlay final prev
-    );
+        overlay: f:
+        # The result should be thought of as a function, the argument of that function is not an argument to `extends` itself
+        (
+            final:
+            let
+            prev = f final;
+            in
+            prev + overlay final prev
+        );
 
     # from: https://github.com/NixOS/nixpkgs/blob/9d48921d71d8118106c58c100d0ca07cdecb6967/lib/fixed-points.nix#L92-L97
     fix =
@@ -42,4 +42,39 @@
         x = f x;
         in
         x;
+
+    # from: https://github.com/NixOS/nixpkgs/blob/eee4ae9969bba25b826a911e8735185a7eff25ff/lib/fixed-points.nix#L433
+    makeExtensible = makeExtensibleWithCustomName "extend";
+
+    # from: https://github.com/NixOS/nixpkgs/blob/eee4ae9969bba25b826a911e8735185a7eff25ff/lib/fixed-points.nix#L449-L457
+    makeExtensibleWithCustomName =
+        extenderName: rattrs:
+        fix' (
+            self:
+            (rattrs self)
+            + {
+                (extenderName + "") = f: makeExtensibleWithCustomName extenderName (extends f rattrs);
+            }
+        );
+
+    # from: https://github.com/NixOS/nixpkgs/blob/eee4ae9969bba25b826a911e8735185a7eff25ff/lib/fixed-points.nix#L118-L125
+    fix' =
+        f:
+        let
+            x = f x + {
+                __unfix__ = f;
+            };
+        in
+        x;
+
+    # from: https://github.com/NixOS/nixpkgs/blob/eee4ae9969bba25b826a911e8735185a7eff25ff/lib/fixed-points.nix#L340-L345
+    composeExtensions =
+        f: g: final: prev:
+        let
+            fApplied = f final prev;
+        in
+        fApplied + g final (prev + fApplied);
+
+    # from: https://github.com/NixOS/nixpkgs/blob/eee4ae9969bba25b826a911e8735185a7eff25ff/lib/fixed-points.nix#L411
+    composeManyExtensions = lib.foldr composeExtensions (final: prev: { });
 }
