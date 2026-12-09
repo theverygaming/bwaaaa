@@ -1,0 +1,22 @@
+{
+    mkDrvAutotools,
+    fetchurl,
+    gcc_wrapped, # yes, circular dependency with with gcc_unwrapped as that needs binutils, this is overridden during bootstrap
+    ...
+}:
+mkDrvAutotools (finalAttrs: {
+    pname = "binutils";
+    version = "2.47";
+    src = fetchurl {
+        url = "http://ftp.gnu.org/gnu/binutils/binutils-" + finalAttrs.version + ".tar.xz";
+        hash = "sha256-fFmiA8s1UQc0EGm9KyT8VlAW1o92yIdyzoJoQQ2EdAA=";
+    };
+    nativeBuildInputs = [
+        { derivation = gcc_wrapped; output = "out"; }
+    ];
+    configureFlags = [
+        "--disable-nls"
+        "--enable-gprofng=no"
+    ];
+    outputMode = "ca";
+})

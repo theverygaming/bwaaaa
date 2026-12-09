@@ -1,6 +1,7 @@
 { pkgsInit, lib, ...}: 
 let
     imports = [
+        "./meow/pkgs/by-name/bi/default.bwaaaa"
         "./meow/pkgs/by-name/gc/default.bwaaaa"
         "./meow/pkgs/by-name/ma/default.bwaaaa"
     ];

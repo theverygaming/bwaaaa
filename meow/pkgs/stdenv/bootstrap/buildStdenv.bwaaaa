@@ -21,12 +21,16 @@ in
                 (prevStage: mkPkgs {
                     stdenv = prevStage.stdenv; # FIXME: should build a new busybox for fresh stdenv :)
                     overlays = [
-                        (final: prev: {
-                            gcc_unwrapped = prev.gcc_unwrapped.override (finalAttrs: previousAttrs: {
+                        (final: prev:
+                        let
+                            gccAndBintuilsFix = {
                                 gcc_wrapped = prevStage.gcc_wrapped;
-                                # gcc needs make and make needs gcc. Resolve the circular dependency.
                                 mkDrvAutotools = prev.mkDrvAutotools.override (finalAttrs: previousAttrs: { make = prevStage.make; });
-                            });
+                            };
+                        in
+                        {
+                            binutils_unwrapped = prev.binutils_unwrapped.override (finalAttrs: previousAttrs: gccAndBintuilsFix);
+                            gcc_unwrapped = prev.gcc_unwrapped.override (finalAttrs: previousAttrs: gccAndBintuilsFix);
                             fetchurl = prev.earlyFetchurl;
                         })
                     ];

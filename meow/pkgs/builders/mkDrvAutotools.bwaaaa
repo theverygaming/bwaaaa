@@ -11,7 +11,7 @@ in
 {
     configurePhase = "./configure --prefix=\"$out\" " + (lib.concatStringsSep " " userAttrs.configureFlags);
     buildPhase = "make";
-    installPhase = "make install DESTDIR=\"$out\"";
+    installPhase = "make install";
 }
 # then the user's attributes
 + userAttrs
