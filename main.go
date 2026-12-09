@@ -251,6 +251,18 @@ func main() {
                 }
                 return int64(len(argList)), nil
             })),
+            "isFunction": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                arg, err := ip.Force(argT)
+                if err != nil {
+                    return nil, err
+                }
+                switch arg.(type) {
+                case interpreter.FnDef, interpreter.FnDefAttrs:
+                    return true, nil
+                default:
+                    return false, nil
+                }
+            })),
             "first": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
                 arg, err := ip.Force(argT)
                 if err != nil {

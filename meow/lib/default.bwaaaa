@@ -13,6 +13,8 @@ let
         abort = builtins.abort;
         toString = builtins.toString;
         warn = builtins.warn;
+
+        isFunction = builtins.isFunction;
     };
     lib = stuff + imported + (
         imported.strings
