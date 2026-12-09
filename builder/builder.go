@@ -215,9 +215,6 @@ func (builder *OciBuilder) build(
 	if err := os.Mkdir(path.Join(tmpd, "workdir"), 0700); err != nil {
 		return nil, err
 	}
-	if err := os.Mkdir(path.Join(tmpd, "tmp"), 0700); err != nil {
-		return nil, err
-	}
 
 	buildEnv := []string{}
 
@@ -265,14 +262,6 @@ func (builder *OciBuilder) build(
 		map[string]any{
 			"destination": "/workdir",
 			"source": path.Join(tmpd, "workdir"),
-			"options": []any{
-				"rbind",
-				"rw",
-			},
-		},
-		map[string]any{
-			"destination": "/tmp",
-			"source": path.Join(tmpd, "tmp"),
 			"options": []any{
 				"rbind",
 				"rw",
@@ -360,7 +349,7 @@ func (builder *OciBuilder) build(
 		},
 		"root": map[string]any{
 			"path": path.Join(tmpd, "rootfs"),
-			"readonly": true,
+			"readonly": false,
 		},
 		"mounts": containerMounts,
 		"linux": map[string]any{
