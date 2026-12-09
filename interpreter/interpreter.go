@@ -539,5 +539,23 @@ func (ip *Interpreter) fnCall(fn any, arg *Thunk) (any, error) {
 	if ExFnDefExternal {
 		return fnDefExternal.fn(ip, arg)
 	}
-	return nil, fmt.Errorf("expected FnDef, FnDefAttrs or FnDefExternal for fnCall, got %T", fn)
+	attrs, ok := fn.(map[string]*Thunk)
+	if ok {
+		if functorT, ok := attrs["__functor"]; ok {
+			functor, err := ip.force(functorT)
+			if err != nil {
+				return nil, err
+			}
+			nextFnT, err := ip.fnCall(functor, NewThunkEvaluated(attrs))
+			if err != nil {
+				return nil, err
+			}
+			nextFn, err := ip.force(nextFnT)
+			if err != nil {
+				return nil, err
+			}
+			return ip.fnCall(nextFn, arg)
+		}
+	}
+	return nil, fmt.Errorf("expected FnDef, FnDefAttrs, FnDefExternal or attrset with __functor for fnCall, got %T", fn)
 }
