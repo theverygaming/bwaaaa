@@ -1,0 +1,5 @@
+{ pkgsInit, ...}:
+{
+    gcc_unwrapped = pkgsInit.callPackage (builtins.import "./meow/pkgs/by-name/gc/gcc_unwrapped.bwaaaa") {};
+    gcc_wrapped = pkgsInit.callPackage (builtins.import "./meow/pkgs/by-name/gc/gcc_wrapped.bwaaaa") {};
+}

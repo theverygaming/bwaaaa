@@ -1,0 +1,23 @@
+{lib, stdenv, make, ...}:
+fn: stdenv.mkDerivation (finalAttrs:
+let
+    userDefaults = {
+        nativeBuildInputs = [];
+        configureFlags = [];
+    };
+    userAttrs = userDefaults + (fn finalAttrs);
+in
+# first the attributes that can always be overridden by the user
+{
+    configurePhase = "./configure --prefix=\"$out\" " + (lib.concatStringsSep " " userAttrs.configureFlags);
+    buildPhase = "make";
+    installPhase = "make install DESTDIR=\"$out\"";
+}
+# then the user's attributes
++ userAttrs
+# then the attributes that we'll always add our own stuff to no matter what the user does
++ {
+    nativeBuildInputs = [
+        { derivation = make; output = "out"; }
+    ] + userAttrs.nativeBuildInputs;
+})

@@ -1,0 +1,29 @@
+{ lib, ...}:
+rec {
+    callPackageWith = pkgs: fn: args: 
+    let
+        x = argsFn:
+        let
+            res = fn (lib.fix argsFn);
+            addAttrs = {
+                override = overrideFn: x (lib.extends overrideFn argsFn);
+            };
+        in if lib.isFunction res then
+            { __functor = self: res; } + addAttrs
+        else
+            res + addAttrs
+        ;
+    in x (final: pkgs + args);
+    mkPkgs = {stdenv, overlays ? []}: (
+        let
+            pkgsInit = final: {
+                lib = lib;
+                stdenv = stdenv;
+                callPackage = callPackageWith final;
+            };
+            basePkgs = final: (pkgsInit final) + (builtins.import "./meow/pkgs/toplevel.bwaaaa" { pkgsInit = final; lib = lib; });
+            pkgs = lib.makeExtensible (lib.extends (lib.composeManyExtensions overlays) basePkgs);
+        in
+        pkgs
+    );
+}

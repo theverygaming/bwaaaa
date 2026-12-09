@@ -1,0 +1,89 @@
+{ lib, ... }: { buildPlatform, hostPlatform, targetPlatform, shellPath, utilsInputs }:
+let
+    getPropagated = name: deps: (
+        lib.lists.foldl'
+        (acc: elem: acc + (lib.attrsets.getAttr name (elem.derivation)))
+        []
+        deps
+    );
+    stdenv = {
+        buildPlatform = buildPlatform;
+        hostPlatform = hostPlatform;
+        targetPlatform = targetPlatform;
+        mkDerivation = drvFn: let
+                phaseNames = [ "preUnpack" "unpackPhase" "postUnpack" "prePatch" "patchPhase" "postPatch" "preConfigure" "configurePhase" "postConfigure" "preBuild" "buildPhase" "postBuild" "preCheck" "checkPhase" "postCheck" "preInstall" "installPhase" "postInstall" "preFixup" "fixupPhase" "postFixup" "preInstallCheck" "installCheckPhase" "postInstallCheck" ];
+                defaultAttrs = (lib.foldl' (acc: elem: acc + {(elem + "") = ""; }) {} phaseNames) + {
+                    src = null;
+                    unpackPhase = "if [ -d \"$src\" ]; then
+    cp -a \"$src\" .
+    chmod -R u+w .
+    return
+fi
+
+mkdir -p /tmp/extract
+
+if tar -xf \"$src\" -C /tmp/extract; then
+    # remove top-level directory if there is one
+    if [ $(find /tmp/extract -maxdepth 1 -mindepth 1 -type d | wc -l) -eq 1 ] && [ $(find /tmp/extract -maxdepth 1 -mindepth 1 -type f | wc -l) -eq 0 ]; then
+        mv \"$(find /tmp/extract -maxdepth 1 -mindepth 1 -type d | head -n 1)\"/* .
+    else
+        mv \"/tmp/extract\"/* .
+    fi
+    rm -rf /tmp/extract
+    chmod -R u+w .
+    return
+fi
+
+echo \"unpackPhase could not extract sources\"
+exit 1
+";
+                    buildInputs = [];
+                    propagatedBuildInputs = []; # automatically propagated to all derivations depending on this one
+                    nativeBuildInputs = []; # executable on the builder (added to PATH)
+                    propagatedNativeBuildInputs = []; # executable on the builder (added to PATH) - automatically propagated to all derivations depending on this one
+                    outputs = [ "out" ];
+                    env = {};
+                    fixedHash = null;
+                };
+                finalAttrs = lib.fix drvFn;
+                attrs = let f = defaultAttrs + finalAttrs; in { name = f.pname + "-" + f.version; } + f;
+                extraBuildInputs = if attrs.src != null then [ ({ derivation = attrs.src; output = "out"; }) ] else [];
+                fixedPropagatedBuildInputs = (getPropagated "propagatedBuildInputs" (attrs.propagatedBuildInputs)) + attrs.propagatedBuildInputs;
+                fixedPropagatedNativeBuildInputs = (getPropagated "propagatedNativeBuildInputs" (attrs.propagatedNativeBuildInputs)) + attrs.propagatedNativeBuildInputs + (getPropagated "propagatedBuildInputs" (attrs.propagatedNativeBuildInputs));
+                allBuildInputs = attrs.buildInputs + (getPropagated "propagatedBuildInputs" attrs.buildInputs) + fixedPropagatedBuildInputs;
+                allNativeBuildInputs = attrs.nativeBuildInputs + (getPropagated "propagatedNativeBuildInputs" (attrs.buildInputs + attrs.nativeBuildInputs)) + (getPropagated "propagatedBuildInputs" attrs.nativeBuildInputs) + fixedPropagatedNativeBuildInputs;
+                phasesToRun = phaseNames; # for later, will let us disable certain phases via some attrs
+            in {
+                propagatedBuildInputs = fixedPropagatedBuildInputs;
+                propagatedNativeBuildInputs = fixedPropagatedNativeBuildInputs;
+                attrs = attrs;
+                derivation = builtins.derivation {
+                    name = attrs.name;
+                    buildPlatform = stdenv.buildPlatform;
+                    builder = shellPath;
+                    args = [ "-c" ("export PATH=\"" + (lib.lists.foldl' (acc: elem: acc + (if acc != "" then ":" else "") + (builtins.outPathPlaceholder (elem.derivation.derivation) (elem.output)) + "/bin") "" (utilsInputs + allNativeBuildInputs)) + "\"; exec $BUILD_FILE_SCRIPT") ];
+                    inputs = (lib.lists.foldl' (acc: elem: acc + [ { derivation = elem.derivation.derivation; output = elem.output; } ]) [] (utilsInputs + allBuildInputs + allNativeBuildInputs + extraBuildInputs));
+                    outputs = attrs.outputs;
+                    env = (lib.foldl' (acc: elem: acc + {(elem + "") = builtins.selfOutPathPlaceholder elem;}) {} attrs.outputs) + (if attrs.src != null then { src = builtins.outPathPlaceholder attrs.src.derivation "out"; } else {}) + attrs.env;
+                    buildFiles = {
+                        script = 
+                        let
+                            phaseFn = name: name + "() {\necho inside " + name + "\n" + lib.getAttr name attrs + "\n}\n";
+                            phasesDef = lib.foldl' (acc: elem: acc + (phaseFn elem)) "" phasesToRun;
+                            phasesCall = lib.foldl' (acc: elem: acc + ("t0=$(date +%s)\necho running " + elem + "\n" + elem + "\n" + "t1=$(date +%s)\ntElapsed=$(( t1 - t0 ))\necho \"" + elem + " finished in $tElapsed seconds\"\n")) "" phasesToRun;
+                        in
+                        (
+                            "set -eu\n"
+                            + "mkdir /bin\nln -s $(which sh) /bin/sh\nmkdir -p /usr/bin\nln -s $(which env) /usr/bin/env\n"
+                            + phasesDef
+                            + phasesCall
+                        );
+                    };
+                    outputMode = attrs.outputMode;
+                    fixedHash = attrs.fixedHash;
+                };
+                overrideAttrs = fn: stdenv.mkDerivation (lib.extends fn drvFn);
+            };
+    };
+in
+stdenv

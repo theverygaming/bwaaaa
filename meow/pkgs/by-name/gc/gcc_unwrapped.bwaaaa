@@ -1,0 +1,45 @@
+{
+    mkDrvAutotools,
+    fetchurl,
+    gcc_wrapped, # yes, this derivation depends on itself (gcc_wrapped depends on gcc_unwrapped again), but actually this is overwritten by the bootstrap stage which makes it depend on the previous stage compiler
+    ...
+}:
+let
+    mpfr = fetchurl {
+        url = "http://gcc.gnu.org/pub/gcc/infrastructure/mpfr-4.2.2.tar.bz2";
+        hash = "sha256-Mkul7mm7BDk5ACvItpCXzLTN8gg3/4zlmpM+lS9eVoU=";
+    };
+    gmp = fetchurl {
+        url = "http://gcc.gnu.org/pub/gcc/infrastructure/gmp-6.3.0.tar.bz2";
+        hash = "sha256-/EJlsyHXKCemAdWL1VZ2Bpirvsoa3d/0Xkc8use/i+M=";
+    };
+    mpc = fetchurl {
+        url = "http://gcc.gnu.org/pub/gcc/infrastructure/mpc-1.3.1.tar.gz";
+        hash = "sha256-umquALx2Nlxxd0vOr8+eC1PaWyYXwE6jSr/DyuVC8Uo=";
+    };
+in
+mkDrvAutotools (finalAttrs: {
+    pname = "gcc";
+    version = "16.2.0";
+    src = fetchurl {
+        url = "http://ftp.fu-berlin.de/unix/languages/gcc/releases/gcc-" + finalAttrs.version + "/gcc-" + finalAttrs.version + ".tar.xz";
+        hash = "sha256-9bIVftfa6u1rFcCe1O+F7BSXRbT4prIEqUPDEmVYICs=";
+    };
+    buildInputs = [
+        { derivation = mpfr; output = "out"; }
+        { derivation = gmp; output = "out"; }
+        { derivation = mpc; output = "out"; }
+    ];
+    postUnpack = (
+        "mkdir mpfr\ntar -xf" + (builtins.outPathPlaceholder mpfr.derivation "out") + " -C mpfr --strip-components=1\n"
+        + "mkdir gmp\ntar -xf" + (builtins.outPathPlaceholder gmp.derivation "out") + " -C gmp --strip-components=1\n"
+        + "mkdir mpc\ntar -xf" + (builtins.outPathPlaceholder mpc.derivation "out") + " -C mpc --strip-components=1\n"
+    );
+    nativeBuildInputs = [
+        { derivation = gcc_wrapped; output = "out"; }
+    ];
+    configureFlags = [
+        "--disable-multilib"
+    ];
+    outputMode = "ca";
+})

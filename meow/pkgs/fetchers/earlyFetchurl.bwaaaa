@@ -1,0 +1,27 @@
+{lib, stdenv, ...}:
+{name ? "fetched", url ? null, urls ? null, timeout ? 60, executable ? false, hash ? ""}:
+let
+    fetchUrls = if urls == null then [ url ] else urls;
+in
+stdenv.mkDerivation (finalAttrs: {
+    name = name;
+    unpackPhase = "";
+    buildPhase = (
+        "fetched=0\n"
+        + "for url in " + (lib.concatStringsSep " " (lib.map (x: "'" + x + "'") fetchUrls)) + "; do\n"
+        + "echo \"trying $url\"\n"
+        + "if wget -q -T " + (lib.toString timeout) + " -O fetched \"$url\"; then\n"
+        + "fetched=1\n"
+        + "break\n"
+        + "fi\n"
+        + "done\n"
+        + "if [ $fetched -ne 1 ]; then\n"
+        + "echo 'all mirrors failed.'\n"
+        + "exit 1\n"
+        + "fi\n"
+        + (if executable then "chmod +x fetched\n" else "")
+    );
+    installPhase = "mv fetched $out";
+    outputMode = "fixed";
+    fixedHash = hash;
+})

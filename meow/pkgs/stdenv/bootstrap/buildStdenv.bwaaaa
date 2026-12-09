@@ -1,0 +1,38 @@
+{ lib, ...}:
+let
+    archCfgs = {
+        "x86_64-linux" = (
+            let
+                bootstrap = builtins.import "meow/pkgs/stdenv/bootstrap/early/lazy.bwaaaa" {lib = lib; arch = "x86_64-linux";};
+            in
+            {
+                stage0Pkgs = bootstrap.bootstrapPkgs;
+            }
+        );
+    };
+in
+{
+    bootstrapPkgs = {buildPlatform, finalHostPlatform, finalTargetPlatform}: (
+        let
+            cfg = lib.attrsets.getAttr buildPlatform archCfgs;
+            initStdenv = (builtins.import "./meow/pkgs/stdenv/init.bwaaaa") { lib = lib; };
+            mkPkgs = (builtins.import "./meow/pkgs/default.bwaaaa" { lib = lib; }).mkPkgs;
+            stages = [
+                (prevStage: mkPkgs {
+                    stdenv = prevStage.stdenv; # FIXME: should build a new busybox for fresh stdenv :)
+                    overlays = [
+                        (final: prev: {
+                            gcc_unwrapped = prev.gcc_unwrapped.override (finalAttrs: previousAttrs: {
+                                gcc_wrapped = prevStage.gcc_wrapped;
+                                # gcc needs make and make needs gcc. Resolve the circular dependency.
+                                mkDrvAutotools = prev.mkDrvAutotools.override (finalAttrs: previousAttrs: { make = prevStage.make; });
+                            });
+                            fetchurl = prev.earlyFetchurl;
+                        })
+                    ];
+                })
+            ];
+        in
+        lib.foldl' (prevStage: next: next prevStage) cfg.stage0Pkgs stages
+    );
+}

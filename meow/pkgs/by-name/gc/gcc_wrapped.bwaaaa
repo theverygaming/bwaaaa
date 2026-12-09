@@ -1,0 +1,22 @@
+{stdenv, gcc_unwrapped, ...}:
+stdenv.mkDerivation (finalAttrs: {
+    pname = "gcc-wrapped";
+    version = gcc_unwrapped.attrs.version;
+    unpackPhase = "";
+    propagatedBuildInputs = [
+        { derivation = gcc_unwrapped; output = "out"; }
+    ];
+    buildPhase = let
+        pgcc = builtins.outPathPlaceholder gcc_unwrapped.derivation "out";
+    in
+"mkdir bin
+cat << 'EOF' > bin/gcc
+#!/bin/sh
+export SOURCE_DATE_EPOCH=\"${SOURCE_DATE_EPOCH:1506470400}\"
+exec " + pgcc + "/bin/gcc -Wl,--dynamic-linker=" + pgcc + "/lib/libc.so -Wl,-rpath," + pgcc + "/lib -frandom-seed=0 \"$@\"
+EOF
+chmod +x bin/gcc
+";
+    installPhase = "mkdir -p $out\nmv * $out";
+    outputMode = "ca";
+})

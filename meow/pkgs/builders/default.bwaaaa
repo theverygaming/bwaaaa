@@ -1,0 +1,4 @@
+{ pkgsInit, ...}:
+{
+    mkDrvAutotools = pkgsInit.callPackage (builtins.import "./meow/pkgs/builders/mkDrvAutotools.bwaaaa") {};
+}

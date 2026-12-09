@@ -1,0 +1,16 @@
+{stdenv, fetchurl, gcc_wrapped, ...}:
+stdenv.mkDerivation (finalAttrs: {
+    pname = "make";
+    version = "4.4";
+    src = fetchurl {
+        url = "http://ftp.gnu.org/gnu/make/make-" + finalAttrs.version + ".tar.gz";
+        hash = "sha256-vaz87KhtZApEWvNBQuN/7WR8LN6t1Wkyy3iL7YY8pss=";
+    };
+    configurePhase = "./configure --prefix=\"$out\" --disable-dependency-tracking AR=gcc-ar";
+    buildPhase = "./build.sh";
+    installPhase = "./make install";
+    nativeBuildInputs = [
+        { derivation = gcc_wrapped; output = "out"; }
+    ];
+    outputMode = "ca";
+})

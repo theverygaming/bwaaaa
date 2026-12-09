@@ -1,0 +1,4 @@
+{ pkgsInit, ...}:
+{
+    make = pkgsInit.callPackage (builtins.import "./meow/pkgs/by-name/ma/make.bwaaaa") {};
+}
