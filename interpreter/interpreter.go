@@ -17,6 +17,7 @@ type Thunk struct {
 	expr ast.Expr
 	env *Env
 	evaluated bool
+	evaluating bool
 	value any
 }
 
@@ -24,6 +25,7 @@ func NewThunkEvaluated(value any) *Thunk {
 	return &Thunk{
 		env: nil,
 		evaluated: true,
+		evaluating: false,
 		value: value,
 	}
 }
@@ -109,6 +111,7 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 				expr: v.Value,
 				env: newEnv,
 				evaluated: false,
+				evaluating: false,
 				value: nil,
 			})
 		}
@@ -116,6 +119,7 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 			expr: node.In,
 			env: newEnv,
 			evaluated: false,
+			evaluating: false,
 			value: nil,
 		}, nil
 	case ast.Identifier:
@@ -156,6 +160,7 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 				expr: it.Value,
 				env: attrsEnv,
 				evaluated: false,
+				evaluating: false,
 				value: nil,
 			}
 
@@ -178,6 +183,7 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 					expr: it,
 					env: env,
 					evaluated: false,
+					evaluating: false,
 					value: nil,
 				},
 			)
@@ -207,6 +213,7 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 			expr: node.Arg,
 			env: env,
 			evaluated: false,
+			evaluating: false,
 			value: nil,
 		}
 		// actually call
@@ -230,6 +237,7 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 						expr: i.Default,
 						env: env,
 						evaluated: false,
+						evaluating: false,
 						value: nil,
 					}
 				}
@@ -413,6 +421,7 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 			expr: exp,
 			env: env,
 			evaluated: false,
+			evaluating: false,
 			value: nil,
 		}, nil
 	default:
@@ -439,16 +448,23 @@ func (ip *Interpreter) force(val any) (any, error) {
 	}
 
 	if !thunk.evaluated {
+		if thunk.evaluating {
+			return nil, fmt.Errorf("infinite recursion encountered evaluating: %s", thunk.expr.Dump(0, 2))
+		}
+		thunk.evaluating = true
 		val, err := ip.eval(thunk.expr, thunk.env)
 		if err != nil {
+			thunk.evaluating = false
 			return val, err
 		}
 		val, err = ip.force(val)
 		if err != nil {
+			thunk.evaluating = false
 			return val, err
 		}
 		thunk.value = val
 		thunk.evaluated = true
+		thunk.evaluating = false
 	}
 	return thunk.value, nil
 }
@@ -462,6 +478,7 @@ func (ip *Interpreter) fnCall(fn any, arg *Thunk) (any, error) {
 			expr: fnDef.body,
 			env: callEnv,
 			evaluated: false,
+			evaluating: false,
 			value: nil,
 		}, nil
 	}
@@ -514,6 +531,7 @@ func (ip *Interpreter) fnCall(fn any, arg *Thunk) (any, error) {
 			expr: fnDefAttrs.body,
 			env: callEnv,
 			evaluated: false,
+			evaluating: false,
 			value: nil,
 		}, nil
 	}
