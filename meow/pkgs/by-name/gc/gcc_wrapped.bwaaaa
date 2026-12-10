@@ -10,12 +10,17 @@ stdenv.mkDerivation (finalAttrs: {
         pgcc = builtins.outPathPlaceholder gcc_unwrapped.derivation "out";
     in
 "mkdir bin
-cat << 'EOF' > bin/gcc
+
+pgcc=\"" + pgcc + "\"
+
+for tool in 'gcc' 'g++' 'c++'; do
+    cat << EOF > bin/$tool
 #!/bin/sh
-export SOURCE_DATE_EPOCH=\"${SOURCE_DATE_EPOCH:1506470400}\"
-exec " + pgcc + "/bin/gcc -Wl,--dynamic-linker=" + pgcc + "/lib/libc.so -Wl,-rpath," + pgcc + "/lib -frandom-seed=0 \"$@\"
+export SOURCE_DATE_EPOCH=\"\\${SOURCE_DATE_EPOCH:-1506470400}\"
+exec $pgcc/bin/$tool \"-Wl,--dynamic-linker=$pgcc/lib/libc.so\" \"-Wl,-rpath,$pgcc/lib\" -frandom-seed=0 \"\\$@\"
 EOF
-chmod +x bin/gcc
+    chmod +x bin/$tool
+done
 ";
     installPhase = "mkdir -p $out\nmv * $out";
     outputMode = "ca";
