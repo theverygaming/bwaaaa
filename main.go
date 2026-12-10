@@ -361,6 +361,56 @@ func main() {
                     return argList[argIdx], nil
                 }), nil
             })),
+            "attrNames": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
+                argAttrsT := argT
+
+                argAttrsI, err := ip.Force(argAttrsT)
+                if err != nil {
+                    return nil, err
+                }
+                argAttrs, ok := argAttrsI.(map[string]*interpreter.Thunk)
+                if !ok {
+                    return nil, fmt.Errorf("attrNames called with unknown arg for list of type %T: %v", argAttrsI, argAttrsI)
+                }
+
+                sortedKeys := []string{}
+                for k := range argAttrs {
+                    sortedKeys = append(sortedKeys, k)
+                }
+                sort.Strings(sortedKeys)
+
+                ret := []*interpreter.Thunk{}
+                for _, k := range sortedKeys {
+                    ret = append(ret, interpreter.NewThunkEvaluated(k))
+                }
+
+                return ret, nil
+            })),
+            "attrValues": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
+                argAttrsT := argT
+
+                argAttrsI, err := ip.Force(argAttrsT)
+                if err != nil {
+                    return nil, err
+                }
+                argAttrs, ok := argAttrsI.(map[string]*interpreter.Thunk)
+                if !ok {
+                    return nil, fmt.Errorf("attrValues called with unknown arg for list of type %T: %v", argAttrsI, argAttrsI)
+                }
+
+                sortedKeys := []string{}
+                for k := range argAttrs {
+                    sortedKeys = append(sortedKeys, k)
+                }
+                sort.Strings(sortedKeys)
+
+                ret := []*interpreter.Thunk{}
+                for _, k := range sortedKeys {
+                    ret = append(ret, argAttrs[k])
+                }
+
+                return ret, nil
+            })),
             "getAttr": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 argKeyT := argT
                 return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {

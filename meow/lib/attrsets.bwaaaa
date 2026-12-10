@@ -1,4 +1,6 @@
 { lib, ... }:
 {
     getAttr = builtins.getAttr;
+    attrNames = builtins.attrNames;
+    attrValues = builtins.attrValues;
 }
