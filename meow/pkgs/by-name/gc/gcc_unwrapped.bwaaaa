@@ -2,6 +2,8 @@
     mkDrvAutotools,
     fetchurl,
     gcc_wrapped, # yes, this derivation depends on itself (gcc_wrapped depends on gcc_unwrapped again), but actually this is overwritten by the bootstrap stage which makes it depend on the previous stage compiler
+    binutils_unwrapped,
+    disableBootstrap ? true, # by default we don't need a 3-stage bootstrap, we do that ourselves!
     ...
 }:
 let
@@ -29,6 +31,7 @@ mkDrvAutotools (finalAttrs: {
         { derivation = mpfr; output = "out"; }
         { derivation = gmp; output = "out"; }
         { derivation = mpc; output = "out"; }
+        { derivation = binutils_unwrapped; output = "out"; }
     ];
     postUnpack = (
         "mkdir mpfr\ntar -xf" + (builtins.outPathPlaceholder mpfr.derivation "out") + " -C mpfr --strip-components=1\n"
@@ -39,7 +42,24 @@ mkDrvAutotools (finalAttrs: {
         { derivation = gcc_wrapped; output = "out"; }
     ];
     configureFlags = [
+        ("--with-as=" + (builtins.outPathPlaceholder binutils_unwrapped.derivation "out") + "/bin/as")
+        ("--with-ld=" + (builtins.outPathPlaceholder binutils_unwrapped.derivation "out") + "/bin/ld")
+        "--enable-languages=c,c++"
+        # generally bullshit we don't need
+        "--disable-fixincludes"
+        # build without C library
+        "--with-newlib"
+        "--without-headers"
+        "--disable-shared"
+        "--disable-libcc1" # https://gcc.gnu.org/bugzilla/show_bug.cgi?id=66955
         "--disable-multilib"
-    ];
+        "--disable-threads"
+        "--disable-libatomic"
+        "--disable-libgomp"
+        "--disable-libquadmath"
+        "--disable-libssp"
+        "--disable-libvtv"
+        "--disable-libstdcxx"
+    ] + (if disableBootstrap then [ "--disable-bootstrap" ] else []);
     outputMode = "ca";
 })
