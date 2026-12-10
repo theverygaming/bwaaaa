@@ -613,6 +613,36 @@ func main() {
                     return result, nil
                 }), nil
             })),
+            "readFile": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
+                arg, err := ip.Force(argT)
+                if err != nil {
+                    return nil, err
+                }
+                argStr, ok := arg.(string)
+                if !ok {
+                    return nil, fmt.Errorf("readFile called with non-string argument %T: %v", arg, arg)
+                }
+                importPaths := []string{}
+                if callsite.File != "" {
+                    importPaths = append(importPaths, filepath.Dir(callsite.File))
+                }
+                cwd, err := os.Getwd()
+                if err != nil {
+                    return nil, err
+                }
+                importPaths = append(importPaths, cwd)
+                // prepare path
+                path, err := importSearch(argStr, importPaths, []string{"/"})
+                if err != nil {
+                    return nil, err
+                }
+                // read
+                content, err := os.ReadFile(path)
+                if err != nil {
+                    return nil, err
+                }
+                return string(content), nil
+            })),
             "import": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 arg, err := ip.Force(argT)
                 if err != nil {
