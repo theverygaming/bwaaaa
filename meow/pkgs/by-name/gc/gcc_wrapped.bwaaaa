@@ -16,8 +16,30 @@ pgcc=\"" + pgcc + "\"
 for tool in 'gcc' 'g++' 'c++'; do
     cat << EOF > bin/$tool
 #!/bin/sh
+will_ld=1
+if [ \"\\$#\" -eq 0 ]; then
+    will_ld=0
+else
+    for arg in \"\\$@\"; do
+        case \"\\$arg\" in
+            -c|-S|-E|-M|-MM|--version|--help|-v)
+                will_ld=0
+                break
+                ;;
+        esac
+    done
+fi
+
+set -- -frandom-seed=0 \"\\$@\"
+
+if [ \"\\$will_ld\" -eq 1 ]; then
+    set -- \"-Wl,--dynamic-linker=$pgcc/lib/libc.so\" \"-Wl,-rpath,$pgcc/lib\" \"\\$@\"
+fi
+
 export SOURCE_DATE_EPOCH=\"\\${SOURCE_DATE_EPOCH:-1506470400}\"
-exec $pgcc/bin/$tool \"-Wl,--dynamic-linker=$pgcc/lib/libc.so\" \"-Wl,-rpath,$pgcc/lib\" -frandom-seed=0 \"\\$@\"
+
+exec $pgcc/bin/$tool \"\\$@\"
+
 EOF
     chmod +x bin/$tool
 done
