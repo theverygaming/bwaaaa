@@ -4,6 +4,7 @@ let
         "./fetchers/default.bwaaaa"
         "./builders/default.bwaaaa"
         "./by-name/default.bwaaaa"
+        "./toolchain/default.bwaaaa"
     ];
 in
 lib.foldl' (acc: elem: acc + (builtins.import elem {pkgsInit = pkgsInit; lib = lib;})) {} imports

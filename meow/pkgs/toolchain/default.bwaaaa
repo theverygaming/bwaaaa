@@ -1,0 +1,9 @@
+{ lib, pkgsInit, ...}:
+let
+    includes = [
+        "binutils_unwrapped"
+        "gcc_unwrapped"
+        "gcc_wrapped"
+    ];
+in
+lib.foldl' (acc: elem: acc + { (elem+"") = pkgsInit.callPackage (builtins.import ("./" + elem + ".bwaaaa")) {}; }) {} includes
