@@ -140,6 +140,39 @@ func (builder *OciBuilder) build(
 		return nil, err
 	}
 
+	mapReplace := func (replacements map[string]string, str string) string {
+		for key, value := range replacements {
+			str = strings.ReplaceAll(str, key, value)
+		}
+		return str
+	}
+
+	// build recipe
+	inputPaths := []string{}
+	for _, v := range inputsOutPaths {
+		inputPaths = append(inputPaths, v)
+	}
+	rec, err := recipe.FromDerivation(drv, inputPaths, func(s string) (string, error) {
+		return mapReplace(inputsOutPaths, s), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// check if maybe all the outputs we need exist already
+	foundAll, foundOutPaths, err = builder.checkAllOutputsExist(drv, rec, outputNames)
+	if err != nil {
+		return nil, err
+	}
+	if foundAll {
+		return foundOutPaths, nil
+	}
+
+	if !(rec.BuildPlatform() == "x86-linux" || rec.BuildPlatform() == "x86_64-linux") {
+		return nil, fmt.Errorf("unsupported buildPlatform (%s)", rec.BuildPlatform())
+	}
+
+	// create temporary build directory
 	tmpd, err := os.MkdirTemp("", "builder")
 	if err != nil {
 		return nil, err
@@ -173,38 +206,6 @@ func (builder *OciBuilder) build(
 		selfOutputs[hash] = placeholder
 		selfOutputsPlaceholders[name] = placeholder
 		selfOutputDirs[name] = strings.Replace(placeholder, "/out/", path.Join(tmpd, "buildout") + "/", 1)
-	}
-
-	mapReplace := func (replacements map[string]string, str string) string {
-		for key, value := range replacements {
-			str = strings.ReplaceAll(str, key, value)
-		}
-		return str
-	}
-
-	// build recipe
-	inputPaths := []string{}
-	for _, v := range inputsOutPaths {
-		inputPaths = append(inputPaths, v)
-	}
-	rec, err := recipe.FromDerivation(drv, inputPaths, func(s string) (string, error) {
-		return mapReplace(inputsOutPaths, s), nil
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	// check if maybe all the outputs we need exist already
-	foundAll, foundOutPaths, err = builder.checkAllOutputsExist(drv, rec, outputNames)
-	if err != nil {
-		return nil, err
-	}
-	if foundAll {
-		return foundOutPaths, nil
-	}
-
-	if !(rec.BuildPlatform() == "x86-linux" || rec.BuildPlatform() == "x86_64-linux") {
-		return nil, fmt.Errorf("unsupported buildPlatform (%s)", rec.BuildPlatform())
 	}
 
 	builderA := mapReplace(selfOutputs, rec.BuilderPath())
