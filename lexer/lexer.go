@@ -6,6 +6,8 @@ import "unicode/utf8"
 import "errors"
 import "io"
 import "log"
+import "bwaaaa/bwaaaa/ast"
+import "sort"
 
 type TokenType int
 
@@ -62,6 +64,7 @@ const (
 )
 
 type Token struct {
+	ast.LocationInfo
 	Type TokenType
 	Value any
 }
@@ -191,13 +194,30 @@ func (i Token) String() string {
 
 type Lexer struct {
 	input string
+	inputFilePath string // input file path if it exists. Otherwise ""
+	inputNewlines []int // list of indicies into input where a newline occours
 	pos int // offset in string
 	width int // width of current rune
 	futureToken Token // next token
 }
 
-func New(input string) *Lexer {
-	lex := Lexer{input: input, pos: 0}
+func New(
+	input string, // actual input
+	inputFilePath string, // input file path if it exists. Otherwise ""
+) *Lexer {
+	inputNewlines := []int{0}
+	for i, c := range input {
+		if c == '\n' {
+			inputNewlines = append(inputNewlines, i)
+		}
+	}
+	lex := Lexer{
+		input: input,
+		inputFilePath: inputFilePath,
+		inputNewlines: inputNewlines,
+		pos: 0,
+		width: 0,
+	}
 	lex.Next() // to initialize futureToken so the first Peek or Next will return something
 	return &lex
 }
@@ -212,56 +232,75 @@ func (lex *Lexer) Next() Token {
 	return current
 }
 
+func (lex *Lexer) loc(pos int) ast.LocationInfo {
+	line := sort.Search(len(lex.inputNewlines), func (i int) bool {
+		return lex.inputNewlines[i] > pos
+	})
+	return ast.LocationInfo{
+		File: lex.inputFilePath,
+		Line: line,
+		Col: (pos - lex.inputNewlines[line - 1]) + 1,
+	}
+}
+
+func (lex *Lexer) mTkp(pos int, t TokenType, v any) Token {
+	return Token{LocationInfo: lex.loc(pos), Type: t, Value: v}
+}
+
+func (lex *Lexer) mTk(t TokenType, v any) Token {
+	return lex.mTkp(lex.pos - lex.width, t, v)
+}
+
 func (lex *Lexer) nextToken() Token {
 	err := lex.skipCommentsAndWhitespace()
 	if err != nil {
 		if errors.Is(err, io.EOF) {
-			return Token{Type: TokenEOF, Value: nil}
+			return lex.mTk(TokenEOF, nil)
 		}
-		return Token{Type: TokenError, Value: err}
+		return lex.mTk(TokenError, err)
 	}
 	r, err := lex.next()
 	if err != nil {
 		if errors.Is(err, io.EOF) {
-			return Token{Type: TokenEOF, Value: nil}
+			return lex.mTk(TokenEOF, nil)
 		}
-		return Token{Type: TokenError, Value: err}
+		return lex.mTk(TokenError, err)
 	}
 
 	// single character stuff
 	switch r {
 	case '+':
-		return Token{Type: TokenPlus, Value: nil}
+		return lex.mTk(TokenPlus, nil)
 	case '-':
-		return Token{Type: TokenMinus, Value: nil}
+		return lex.mTk(TokenMinus, nil)
 	case '*':
-		return Token{Type: TokenMul, Value: nil}
+		return lex.mTk(TokenMul, nil)
 	case '/':
-		return Token{Type: TokenDiv, Value: nil}
+		return lex.mTk(TokenDiv, nil)
 	case '%':
-		return Token{Type: TokenPct, Value: nil}
+		return lex.mTk(TokenPct, nil)
 	case '?':
-		return Token{Type: TokenQuestion, Value: nil}
+		return lex.mTk(TokenQuestion, nil)
 	case ',':
-		return Token{Type: TokenComma, Value: nil}
+		return lex.mTk(TokenComma, nil)
 	case '@':
-		return Token{Type: TokenAt, Value: nil}
+		return lex.mTk(TokenAt, nil)
 	case ';':
-		return Token{Type: TokenSemicolon, Value: nil}
+		return lex.mTk(TokenSemicolon, nil)
 	case ':':
-		return Token{Type: TokenColon, Value: nil}
+		return lex.mTk(TokenColon, nil)
 	case '(':
-		return Token{Type: TokenLeftParen, Value: nil}
+		return lex.mTk(TokenLeftParen, nil)
 	case ')':
-		return Token{Type: TokenRightParen, Value: nil}
+		return lex.mTk(TokenRightParen, nil)
 	case '{':
-		return Token{Type: TokenLeftBrace, Value: nil}
+		return lex.mTk(TokenLeftBrace, nil)
 	case '}':
-		return Token{Type: TokenRightBrace, Value: nil}
+		return lex.mTk(TokenRightBrace, nil)
 	case '[':
-		return Token{Type: TokenLeftBracket, Value: nil}
+		return lex.mTk(TokenLeftBracket, nil)
 	case ']':
-		return Token{Type: TokenRightBracket, Value: nil}
+		return lex.mTk(TokenRightBracket, nil)
 	}
 	lex.back()
 
@@ -271,53 +310,53 @@ func (lex *Lexer) nextToken() Token {
 	r1, err := lex.next()
 	if err != nil {
 		if errors.Is(err, io.EOF) {
-			return Token{Type: TokenEOF, Value: nil}
+			return lex.mTkp(start, TokenEOF, nil)
 		}
-		return Token{Type: TokenError, Value: err}
+		return lex.mTkp(start, TokenError, err)
 	}
 	startr2 := lex.pos
 	r2, err2 := lex.next()
 	r3, err3 := lex.next()
 	if r1 == '=' {
 		if err2 == nil && r2 == '=' {
-			return Token{Type: TokenEqualsEquals, Value: nil}
+			return lex.mTkp(start, TokenEqualsEquals, nil)
 		}
 		lex.pos = startr2
-		return Token{Type: TokenEquals, Value: nil}
+		return lex.mTkp(start, TokenEquals, nil)
 	}
 	if r1 == '!' {
 		if err2 == nil && r2 == '=' {
-			return Token{Type: TokenExclamationEquals, Value: nil}
+			return lex.mTkp(start, TokenExclamationEquals, nil)
 		}
 		lex.pos = startr2
-		return Token{Type: TokenExclamation, Value: nil}
+		return lex.mTkp(start, TokenExclamation, nil)
 	}
 	if r1 == '.' {
 		if err2 == nil && r2 == '.' && err3 == nil && r3 == '.' {
-			return Token{Type: TokenTripleDot, Value: nil}
+			return lex.mTkp(start, TokenTripleDot, nil)
 		}
 		lex.pos = startr2
-		return Token{Type: TokenDot, Value: nil}
+		return lex.mTkp(start, TokenDot, nil)
 	}
 	if r1 == '<' {
 		if err2 == nil && r2 == '=' {
-			return Token{Type: TokenLtEq, Value: nil}
+			return lex.mTkp(start, TokenLtEq, nil)
 		}
 		lex.pos = startr2
-		return Token{Type: TokenLt, Value: nil}
+		return lex.mTkp(start, TokenLt, nil)
 	}
 	if r1 == '>' {
 		if err2 == nil && r2 == '=' {
-			return Token{Type: TokenGtEq, Value: nil}
+			return lex.mTkp(start, TokenGtEq, nil)
 		}
 		lex.pos = startr2
-		return Token{Type: TokenGt, Value: nil}
+		return lex.mTkp(start, TokenGt, nil)
 	}
 	if r1 == '&' && err2 == nil && r2 == '&' {
-		return Token{Type: TokenAndAnd, Value: nil}
+		return lex.mTkp(start, TokenAndAnd, nil)
 	}
 	if r1 == '|' && err2 == nil && r2 == '|' {
-		return Token{Type: TokenPipePipe, Value: nil}
+		return lex.mTkp(start, TokenPipePipe, nil)
 	}
 	lex.pos = start
 
@@ -333,7 +372,7 @@ func (lex *Lexer) nextToken() Token {
 		return lex.scanIdentifier()
 	}
 
-	return Token{Type: TokenError, Value: errors.New("unexpected token: " + string(r))}
+	return lex.mTk(TokenError, errors.New("unexpected token: " + string(r)))
 }
 
 func (lex *Lexer) scanNumber() Token {
@@ -349,16 +388,16 @@ func (lex *Lexer) scanNumber() Token {
 				gotEOF = true
 				break
 			}
-			return Token{Type: TokenError, Value: err}
+			return lex.mTkp(start, TokenError, err)
 		}
 		// float
 		if r == '.' {
 			// extra dot or hex? Impossible.
 			if isFloat {
-				return Token{Type: TokenError, Value: errors.New("more than one dot float")}
+				return lex.mTkp(start, TokenError, errors.New("more than one dot float"))
 			}
 			if isHex {
-				return Token{Type: TokenError, Value: errors.New("hex & float number???")}
+				return lex.mTkp(start, TokenError, errors.New("hex & float number???"))
 			}
 			isFloat = true
 			continue
@@ -367,7 +406,7 @@ func (lex *Lexer) scanNumber() Token {
 		if r == 'x' {
 			// needs to start with 0x for hex
 			if !(lex.pos - start == 2 && lex.input[start] == '0') {
-				return Token{Type: TokenError, Value: errors.New("invalid hex number")}
+				return lex.mTkp(start, TokenError, errors.New("invalid hex number"))
 			}
 			isHex = true
 			continue
@@ -383,9 +422,9 @@ func (lex *Lexer) scanNumber() Token {
 	if isFloat {
 		val, err := strconv.ParseFloat(lex.input[start:start+n], 64)
 		if err != nil {
-			return Token{Type: TokenError, Value: err}
+			return lex.mTkp(start, TokenError, err)
 		}
-		return Token{Type: TokenFloat, Value: val}
+		return lex.mTkp(start, TokenFloat, val)
 	} else {
 		base := 10
 		offset := 0
@@ -395,9 +434,9 @@ func (lex *Lexer) scanNumber() Token {
 		}
 		val, err := strconv.ParseInt(lex.input[start+offset:start+n], base, 64)
 		if err != nil {
-			return Token{Type: TokenError, Value: err}
+			return lex.mTkp(start, TokenError, err)
 		}
-		return Token{Type: TokenInt, Value: val}
+		return lex.mTkp(start, TokenInt, val)
 	}
 }
 
@@ -412,7 +451,7 @@ func (lex *Lexer) scanIdentifier() Token {
 				gotEOF = true
 				break
 			}
-			return Token{Type: TokenError, Value: err}
+			return lex.mTkp(start, TokenError, err)
 		}
 
 		if !isIdentifierRune(r) {
@@ -427,30 +466,30 @@ func (lex *Lexer) scanIdentifier() Token {
 
 	switch ident {
 	case "true":
-		return Token{Type: TokenKwTrue, Value: nil}
+		return lex.mTkp(start, TokenKwTrue, nil)
 	case "false":
-		return Token{Type: TokenKwFalse, Value: nil}
+		return lex.mTkp(start, TokenKwFalse, nil)
 	case "null":
-		return Token{Type: TokenKwNull, Value: nil}
+		return lex.mTkp(start, TokenKwNull, nil)
 	case "if":
-		return Token{Type: TokenKwIf, Value: nil}
+		return lex.mTkp(start, TokenKwIf, nil)
 	case "then":
-		return Token{Type: TokenKwThen, Value: nil}
+		return lex.mTkp(start, TokenKwThen, nil)
 	case "else":
-		return Token{Type: TokenKwElse, Value: nil}
+		return lex.mTkp(start, TokenKwElse, nil)
 	case "inherit":
-		return Token{Type: TokenKwInherit, Value: nil}
+		return lex.mTkp(start, TokenKwInherit, nil)
 	case "with":
-		return Token{Type: TokenKwWith, Value: nil}
+		return lex.mTkp(start, TokenKwWith, nil)
 	case "rec":
-		return Token{Type: TokenKwRec, Value: nil}
+		return lex.mTkp(start, TokenKwRec, nil)
 	case "let":
-		return Token{Type: TokenKwLet, Value: nil}
+		return lex.mTkp(start, TokenKwLet, nil)
 	case "in":
-		return Token{Type: TokenKwIn, Value: nil}
+		return lex.mTkp(start, TokenKwIn, nil)
 	}
 
-	return Token{Type: TokenIdentifier, Value: ident}
+	return lex.mTkp(start, TokenIdentifier, ident)
 }
 
 func (lex *Lexer) scanString() Token {
@@ -463,9 +502,9 @@ func (lex *Lexer) scanString() Token {
 		r, err := lex.next()
 		if err != nil {
 			if errors.Is(err, io.EOF) {
-				return Token{Type: TokenEOF, Value: nil}
+				return lex.mTkp(start, TokenEOF, nil)
 			}
-			return Token{Type: TokenError, Value: err}
+			return lex.mTkp(start, TokenError, err)
 		}
 
 		if escaped {

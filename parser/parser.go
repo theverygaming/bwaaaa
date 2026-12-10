@@ -28,31 +28,31 @@ func parse(lex *lexer.Lexer, minBp int) (ast.Expr, error) {
 
 	switch token.Type {
 	case lexer.TokenKwTrue:
-		lhs = ast.Boolean{Value: true}
+		lhs = ast.Boolean{LocationInfo: token.LocationInfo, Value: true}
 	case lexer.TokenKwFalse:
-		lhs = ast.Boolean{Value: false}
+		lhs = ast.Boolean{LocationInfo: token.LocationInfo, Value: false}
 	case lexer.TokenKwNull:
-		lhs = ast.Null{}
+		lhs = ast.Null{LocationInfo: token.LocationInfo}
 	case lexer.TokenInt:
-		lhs = ast.Integer{Value: token.AsInt()}
+		lhs = ast.Integer{LocationInfo: token.LocationInfo, Value: token.AsInt()}
 	case lexer.TokenFloat:
-		lhs = ast.Float{Value: token.AsFloat()}
+		lhs = ast.Float{LocationInfo: token.LocationInfo, Value: token.AsFloat()}
 	case lexer.TokenString:
-		lhs = ast.String{Value: token.AsString()}
+		lhs = ast.String{LocationInfo: token.LocationInfo, Value: token.AsString()}
 	case lexer.TokenIdentifier:
-		lhs = ast.Identifier{Value: token.AsString()}
+		lhs = ast.Identifier{LocationInfo: token.LocationInfo, Value: token.AsString()}
 	case lexer.TokenExclamation:
 		expr, err := parse(lex, 50)
 		if err != nil {
 			return expr, err
 		}
-		lhs = ast.UnaryOp{Op: ast.UnaryOpBoolInvert, Rhs: expr}
+		lhs = ast.UnaryOp{LocationInfo: token.LocationInfo, Op: ast.UnaryOpBoolInvert, Rhs: expr}
 	case lexer.TokenMinus:
 		expr, err := parse(lex, 50)
 		if err != nil {
 			return expr, err
 		}
-		lhs = ast.UnaryOp{Op: ast.UnaryOpNegate, Rhs: expr}
+		lhs = ast.UnaryOp{LocationInfo: token.LocationInfo, Op: ast.UnaryOpNegate, Rhs: expr}
 	// if..then..else
 	case lexer.TokenKwIf:
 		exprIf, err := parse(lex, 0)
@@ -75,20 +75,20 @@ func parse(lex *lexer.Lexer, minBp int) (ast.Expr, error) {
 		if err != nil {
 			return exprElse, err
 		}
-		lhs = ast.IfThenElse{If: exprIf, Then: exprThen, Else: exprElse}
+		lhs = ast.IfThenElse{LocationInfo: token.LocationInfo, If: exprIf, Then: exprThen, Else: exprElse}
 	// let..in
 	case lexer.TokenKwLet:
 		vars := []ast.LetInVar{}
 		for {
-			nextToken := lex.Next()
-			if nextToken.Type == lexer.TokenKwIn {
+			nextToken1 := lex.Next()
+			if nextToken1.Type == lexer.TokenKwIn {
 				break
 			}
-			if nextToken.Type != lexer.TokenIdentifier {
-				return lhs, errors.New("expected identifier got: " + nextToken.String())
+			if nextToken1.Type != lexer.TokenIdentifier {
+				return lhs, errors.New("expected identifier got: " + nextToken1.String())
 			}
-			varName := nextToken.AsString()
-			nextToken = lex.Next()
+			varName := nextToken1.AsString()
+			nextToken := lex.Next()
 			if nextToken.Type != lexer.TokenEquals {
 				return lhs, errors.New("expected = got: " + nextToken.String())
 			}
@@ -100,13 +100,13 @@ func parse(lex *lexer.Lexer, minBp int) (ast.Expr, error) {
 			if nextToken.Type != lexer.TokenSemicolon {
 				return lhs, errors.New("expected ; got: " + nextToken.String())
 			}
-			vars = append(vars, ast.LetInVar{Name: varName, Value: exprValue})
+			vars = append(vars, ast.LetInVar{LocationInfo: nextToken1.LocationInfo, Name: varName, Value: exprValue})
 		}
 		exprIn, err := parse(lex, 0)
 		if err != nil {
 			return exprIn, err
 		}
-		lhs = ast.LetIn{Vars: vars, In: exprIn}
+		lhs = ast.LetIn{LocationInfo: token.LocationInfo, Vars: vars, In: exprIn}
 	case lexer.TokenKwWith:
 		exprWith, err := parse(lex, 0)
 		if err != nil {
@@ -120,7 +120,7 @@ func parse(lex *lexer.Lexer, minBp int) (ast.Expr, error) {
 		if err != nil {
 			return exprIn, err
 		}
-		lhs = ast.WithIn{With: exprWith, In: exprIn}
+		lhs = ast.WithIn{LocationInfo: token.LocationInfo, With: exprWith, In: exprIn}
 	case lexer.TokenLeftBracket:
 		items := []ast.Expr{}
 		for {
@@ -135,7 +135,7 @@ func parse(lex *lexer.Lexer, minBp int) (ast.Expr, error) {
 			}
 			items = append(items, expr)
 		}
-		lhs = ast.List{Items: items}
+		lhs = ast.List{LocationInfo: token.LocationInfo, Items: items}
 	case lexer.TokenKwRec:
 		fallthrough
 	case lexer.TokenLeftBrace:
@@ -215,28 +215,28 @@ func parse(lex *lexer.Lexer, minBp int) (ast.Expr, error) {
 				if nextToken.Type != lexer.TokenSemicolon {
 					return lhs, errors.New("expected ; got: " + nextToken.String())
 				}
-				attrsItems = append(attrsItems, ast.AttrsetItem{Name: *exprNamePtr, Value: exprValue})
+				attrsItems = append(attrsItems, ast.AttrsetItem{LocationInfo: (*exprNamePtr).Loc(), Name: *exprNamePtr, Value: exprValue})
 				continue
 				case1Fallthrough:
 			fallthrough
 			case 2: // attrset function argument
-				var nextToken lexer.Token
+				var nextToken1 lexer.Token
 				// special case in case we fell through from detect
 				if exprNamePtr != nil {
 					identExpr, ok := (*exprNamePtr).(ast.Identifier)
 					if !ok {
 						return lhs, errors.New("expected ast.Identifier")
 					}
-					nextToken = lexer.Token{Type: lexer.TokenIdentifier, Value: identExpr.Value}
+					nextToken1 = lexer.Token{LocationInfo: identExpr.LocationInfo, Type: lexer.TokenIdentifier, Value: identExpr.Value}
 				} else {
-					nextToken = lex.Next()
+					nextToken1 = lex.Next()
 				}
-				switch nextToken.Type {
+				switch nextToken1.Type {
 				case lexer.TokenIdentifier:
 				case lexer.TokenTripleDot:
 					ignoreExtraAttrs = true
 					// check the next token to make sure it's } since ... should always be the last thing
-					nextToken = lex.Next()
+					nextToken := lex.Next()
 					if nextToken.Type != lexer.TokenRightBrace {
 						return lhs, errors.New("expected } after ... got: " + nextToken.String())
 					}
@@ -245,7 +245,7 @@ func parse(lex *lexer.Lexer, minBp int) (ast.Expr, error) {
 					return lhs, errors.New("expected identifier or ... got: " + nextToken.String())
 				}
 				// if we are here nextToken is an identifier
-				name := nextToken.AsString()
+				name := nextToken1.AsString()
 
 				hasDefault := false
 				var exprDefault ast.Expr
@@ -268,13 +268,13 @@ func parse(lex *lexer.Lexer, minBp int) (ast.Expr, error) {
 				default:
 					return lhs, errors.New("expected , or } got: " + nextToken.String())
 				}
-				attrsLambdaArgs = append(attrsLambdaArgs, ast.AttrsetLambdaArgItem{Name: name, HasDefault: hasDefault, Default: exprDefault})
+				attrsLambdaArgs = append(attrsLambdaArgs, ast.AttrsetLambdaArgItem{LocationInfo: nextToken1.LocationInfo, Name: name, HasDefault: hasDefault, Default: exprDefault})
 				continue
 			}
 		}
 		switch mode {
 		case 0, 1: // attrset
-			lhs = ast.Attrset{Items: attrsItems, Recursive: isRec}
+			lhs = ast.Attrset{LocationInfo: token.LocationInfo, Items: attrsItems, Recursive: isRec}
 		case 2:
 			hasBind := false
 			var bind string
@@ -288,7 +288,7 @@ func parse(lex *lexer.Lexer, minBp int) (ast.Expr, error) {
 				hasBind = true
 				bind = nextToken.AsString()
 			}
-			lhs = ast.AttrsetLambdaArg{Items: attrsLambdaArgs, IgnoreExtraAttrs: ignoreExtraAttrs, HasBind: hasBind, Bind: bind}
+			lhs = ast.AttrsetLambdaArg{LocationInfo: token.LocationInfo, Items: attrsLambdaArgs, IgnoreExtraAttrs: ignoreExtraAttrs, HasBind: hasBind, Bind: bind}
 		}
 	case lexer.TokenLeftParen:
 		var err error
@@ -328,7 +328,7 @@ func parse(lex *lexer.Lexer, minBp int) (ast.Expr, error) {
 			if err != nil {
 				return exprBody, err
 			}
-			lhs = ast.Lambda{Arg: lhs, Body: exprBody}
+			lhs = ast.Lambda{LocationInfo: token.LocationInfo, Arg: lhs, Body: exprBody}
 			continue
 		}
 
@@ -350,7 +350,7 @@ func parse(lex *lexer.Lexer, minBp int) (ast.Expr, error) {
 			default:
 				return lhs, errors.New("Attribute Selection - expected Identifier or String, got: " + attrToken.String())
 			}
-			lhs = ast.AttrGet{Lhs: lhs, Attr: attr}
+			lhs = ast.AttrGet{LocationInfo: token.LocationInfo, Lhs: lhs, Attr: attr}
 			continue
 		}
 
@@ -367,7 +367,7 @@ func parse(lex *lexer.Lexer, minBp int) (ast.Expr, error) {
 			if err != nil {
 				return rhs, err
 			}
-			lhs = ast.BinOp{Op: op, Lhs: lhs, Rhs: rhs}
+			lhs = ast.BinOp{LocationInfo: token.LocationInfo, Op: op, Lhs: lhs, Rhs: rhs}
 			continue
 		}
 
@@ -380,7 +380,7 @@ func parse(lex *lexer.Lexer, minBp int) (ast.Expr, error) {
 			if err != nil {
 				return rhs, err
 			}
-			lhs = ast.FnCall{Fn: lhs, Arg: rhs}
+			lhs = ast.FnCall{LocationInfo: token.LocationInfo, Fn: lhs, Arg: rhs}
 			continue
 		}
 

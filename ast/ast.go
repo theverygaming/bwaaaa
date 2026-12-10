@@ -2,8 +2,27 @@ package ast
 
 import "strconv"
 import "strings"
+import "fmt"
+
+type LocationInfo struct {
+	File string // source file, may be "" in case it's unknown
+	Line int
+	Col int
+}
+
+func (i LocationInfo) String() string {
+	if i.File == "" {
+		return fmt.Sprintf("?:%d:%d", i.Line, i.Col)
+	}
+	return fmt.Sprintf("%s:%d:%d", i.File, i.Line, i.Col)
+}
+
+func (i LocationInfo) Loc() LocationInfo {
+	return i
+}
 
 type Expr interface {
+	Loc() LocationInfo
 	Dump(indent int, indentIncrement int) string
 }
 
@@ -30,6 +49,7 @@ const (
 )
 
 type BinOp struct {
+	LocationInfo
 	Op BinOpType
 	Lhs Expr
 	Rhs Expr
@@ -77,6 +97,7 @@ const (
 )
 
 type UnaryOp struct {
+	LocationInfo
 	Op UnaryOpType
 	Rhs Expr
 }
@@ -97,6 +118,7 @@ func (x UnaryOp) Dump(indent int, indentIncrement int) string {
 }
 
 type FnCall struct {
+	LocationInfo
 	Fn Expr
 	Arg Expr
 }
@@ -111,6 +133,7 @@ func (x FnCall) Dump(indent int, indentIncrement int) string {
 }
 
 type AttrGet struct {
+	LocationInfo
 	Lhs Expr
 	Attr string
 }
@@ -125,6 +148,7 @@ func (x AttrGet) Dump(indent int, indentIncrement int) string {
 }
 
 type IfThenElse struct {
+	LocationInfo
 	If Expr
 	Then Expr
 	Else Expr
@@ -141,11 +165,13 @@ func (x IfThenElse) Dump(indent int, indentIncrement int) string {
 }
 
 type LetInVar struct {
+	LocationInfo
 	Name string
 	Value Expr
 }
 
 type LetIn struct {
+	LocationInfo
 	Vars []LetInVar
 	In Expr
 }
@@ -166,6 +192,7 @@ func (x LetIn) Dump(indent int, indentIncrement int) string {
 }
 
 type WithIn struct {
+	LocationInfo
 	With Expr
 	In Expr
 }
@@ -180,6 +207,7 @@ func (x WithIn) Dump(indent int, indentIncrement int) string {
 }
 
 type List struct {
+	LocationInfo
 	Items []Expr
 }
 
@@ -196,11 +224,13 @@ func (x List) Dump(indent int, indentIncrement int) string {
 }
 
 type AttrsetItem struct {
+	LocationInfo
 	Name Expr
 	Value Expr
 }
 
 type Attrset struct {
+	LocationInfo
 	Items []AttrsetItem
 	Recursive bool
 }
@@ -225,6 +255,7 @@ func (x Attrset) Dump(indent int, indentIncrement int) string {
 }
 
 type Lambda struct {
+	LocationInfo
 	Arg Expr
 	Body Expr
 }
@@ -239,12 +270,14 @@ func (x Lambda) Dump(indent int, indentIncrement int) string {
 }
 
 type AttrsetLambdaArgItem struct {
+	LocationInfo
 	Name string
 	HasDefault bool
 	Default Expr
 }
 
 type AttrsetLambdaArg struct {
+	LocationInfo
 	Items []AttrsetLambdaArgItem
 	IgnoreExtraAttrs bool
 	HasBind bool
@@ -278,6 +311,7 @@ func (x AttrsetLambdaArg) Dump(indent int, indentIncrement int) string {
 
 // basic types
 type String struct {
+	LocationInfo
 	Value string
 }
 
@@ -286,6 +320,7 @@ func (x String) Dump(indent int, indentIncrement int) string {
 }
 
 type Identifier struct {
+	LocationInfo
 	Value string
 }
 
@@ -294,6 +329,7 @@ func (x Identifier) Dump(indent int, indentIncrement int) string {
 }
 
 type Integer struct {
+	LocationInfo
 	Value int64
 }
 
@@ -302,6 +338,7 @@ func (x Integer) Dump(indent int, indentIncrement int) string {
 }
 
 type Float struct {
+	LocationInfo
 	Value float64
 }
 
@@ -310,6 +347,7 @@ func (x Float) Dump(indent int, indentIncrement int) string {
 }
 
 type Boolean struct {
+	LocationInfo
 	Value bool
 }
 
@@ -317,7 +355,9 @@ func (x Boolean) Dump(indent int, indentIncrement int) string {
 	return indentString(indent) + "(Boolean " + strconv.FormatBool(x.Value)  + ")"
 }
 
-type Null struct {}
+type Null struct {
+	LocationInfo
+}
 
 func (x Null) Dump(indent int, indentIncrement int) string {
 	return indentString(indent) + "(Null)"
