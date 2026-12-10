@@ -91,7 +91,7 @@ in
             };
             outputMode = "ca";
         };
-        bootstrapStdenv = (builtins.import "./meow/pkgs/stdenv/init.bwaaaa") { lib = lib; } {
+        bootstrapStdenv = (builtins.import "../../init.bwaaaa") { lib = lib; } {
             buildPlatform = cfg.buildPlatform;
             hostPlatform = cfg.buildPlatform;
             targetPlatform = cfg.buildPlatform;
@@ -101,7 +101,7 @@ in
                 { derivation = { derivation = busybox_exec; }; output = "out"; }
             ];
         };
-        bootstrapPkgs0 = (builtins.import "./meow/pkgs/default.bwaaaa" { lib = lib; }).mkPkgs {stdenv = bootstrapStdenv; overlays = [
+        bootstrapPkgs0 = (builtins.import "../../../default.bwaaaa" { lib = lib; }).mkPkgs {stdenv = bootstrapStdenv; overlays = [
             (final: prev: {
                 fetchurl = prev.earlyFetchurl;
             })

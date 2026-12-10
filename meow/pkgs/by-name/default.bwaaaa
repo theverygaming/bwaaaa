@@ -1,9 +1,9 @@
 { pkgsInit, lib, ...}: 
 let
     imports = [
-        "./meow/pkgs/by-name/bi/default.bwaaaa"
-        "./meow/pkgs/by-name/gc/default.bwaaaa"
-        "./meow/pkgs/by-name/ma/default.bwaaaa"
+        "./bi/default.bwaaaa"
+        "./gc/default.bwaaaa"
+        "./ma/default.bwaaaa"
     ];
 in
 lib.foldl' (acc: elem: acc + (builtins.import elem {pkgsInit = pkgsInit; lib = lib;})) {} imports

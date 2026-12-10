@@ -1,10 +1,10 @@
 { ... }:
 let
     imported = {
-        strings = builtins.import "./meow/lib/strings.bwaaaa" { lib = lib; };
-        lists = builtins.import "./meow/lib/lists.bwaaaa" { lib = lib; };
-        attrsets = builtins.import "./meow/lib/attrsets.bwaaaa" { lib = lib; };
-        fixedPoints = builtins.import "./meow/lib/fixedPoints.bwaaaa" { lib = lib; };
+        strings = builtins.import "./strings.bwaaaa" { lib = lib; };
+        lists = builtins.import "./lists.bwaaaa" { lib = lib; };
+        attrsets = builtins.import "./attrsets.bwaaaa" { lib = lib; };
+        fixedPoints = builtins.import "./fixedPoints.bwaaaa" { lib = lib; };
     };
     stuff = {
         max = a: b: if a > b then a else b;

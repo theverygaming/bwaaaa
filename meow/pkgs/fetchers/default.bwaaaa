@@ -1,4 +1,4 @@
 { pkgsInit, ...}:
 {
-    earlyFetchurl = pkgsInit.callPackage (builtins.import "./meow/pkgs/fetchers/earlyFetchurl.bwaaaa") {};
+    earlyFetchurl = pkgsInit.callPackage (builtins.import "./earlyFetchurl.bwaaaa") {};
 }
