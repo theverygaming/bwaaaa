@@ -137,13 +137,29 @@ func (drv *Derivation) SetBuildInfo(
 	if drv.buildInfo != nil {
 		return errors.New("SetBuildInfo called but derivation already has buildInfo")
 	}
-	// FIXME: deduplicate inputs (by hash)
+    inputsDeduped := []*DerivationDependency{}
+    inputsDedupedMap := make(map[[32]byte]struct{})
+    for _, inp := range inputs {
+        hash, err := inp.EarlyHash()
+        if err != nil {
+            return err
+        }
+        var key [32]byte
+        copy(key[:], hash)
+        _, exists := inputsDedupedMap[key]
+        if exists {
+            continue
+        }
+        inputsDedupedMap[key] = struct{}{}
+
+        inputsDeduped = append(inputsDeduped, inp)
+    }
 	// FIXME: ensure that fixed output derivations can only have a single output
 	drv.buildInfo = &DerivationBuildInfo{
 		buildPlatform: platform,
 		builder: builder,
 		args: args,
-		inputs: inputs,
+		inputs: inputsDeduped,
 		env: env,
 		buildFiles: buildFiles,
 	}
