@@ -15,7 +15,7 @@ let
                 defaultAttrs = (lib.foldl' (acc: elem: acc + {(elem + "") = ""; }) {} phaseNames) + {
                     src = null;
                     unpackPhase = "if [ -d \"$src\" ]; then
-    cp -a \"$src\" .
+    cp -a \"$src\"/* .
     chmod -R u+w .
     return
 fi
