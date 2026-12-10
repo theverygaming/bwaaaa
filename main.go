@@ -19,6 +19,7 @@ import "unicode/utf8"
 import "sort"
 import "strconv"
 import "bwaaaa/bwaaaa/ast"
+import "io/fs"
 
 func importSearch(path string, paths []string, allowedRoots []string) (string, error) {
     if path == "" {
@@ -662,6 +663,49 @@ func main() {
 
                     return result, nil
                 }), nil
+            })),
+            "readDir": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
+                arg, err := ip.Force(argT)
+                if err != nil {
+                    return nil, err
+                }
+                argStr, ok := arg.(string)
+                if !ok {
+                    return nil, fmt.Errorf("readDir called with non-string argument %T: %v", arg, arg)
+                }
+                importPaths := []string{}
+                if callsite.File != "" {
+                    importPaths = append(importPaths, filepath.Dir(callsite.File))
+                }
+                cwd, err := os.Getwd()
+                if err != nil {
+                    return nil, err
+                }
+                importPaths = append(importPaths, cwd)
+                // prepare path
+                path, err := importSearch(argStr, importPaths, []string{"/"})
+                if err != nil {
+                    return nil, err
+                }
+                // read
+                ret := make(map[string]*interpreter.Thunk)
+                entries, err := os.ReadDir(path)
+                if err != nil {
+                    return nil, err
+                }
+                for _, entry := range entries {
+                    switch mode := entry.Type(); {
+                    case mode.IsRegular():
+                        ret[entry.Name()] = interpreter.NewThunkEvaluated("regular")
+                    case mode.IsDir():
+                        ret[entry.Name()] = interpreter.NewThunkEvaluated("directory")
+                    case mode & fs.ModeSymlink != 0:
+                        ret[entry.Name()] = interpreter.NewThunkEvaluated("symlink")
+                    default:
+                        ret[entry.Name()] = interpreter.NewThunkEvaluated("unknown")
+                    }
+                }
+                return ret, nil
             })),
             "readFile": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 arg, err := ip.Force(argT)
