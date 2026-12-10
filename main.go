@@ -443,6 +443,57 @@ func main() {
                     return value, nil
                 }), nil
             })),
+            "mapAttrs": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
+                argFnT := argT
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
+                    argAttrsT := argT
+
+                    argFn, err := ip.Force(argFnT)
+                    if err != nil {
+                        return nil, err
+                    }
+
+                    argAttrsI, err := ip.Force(argAttrsT)
+                    if err != nil {
+                        return nil, err
+                    }
+                    argAttrs, ok := argAttrsI.(map[string]*interpreter.Thunk)
+                    if !ok {
+                        return nil, fmt.Errorf("mapAttrs called with unknown arg of type %T: %v", argAttrsI, argAttrsI)
+                    }
+
+                    result := map[string]*interpreter.Thunk{}
+                    for k, v := range argAttrs {
+                        callResA, err := ip.FnCall(argFn, interpreter.NewThunkEvaluated(k), callsite)
+                        if err != nil {
+                            return nil, err
+                        }
+                        var nextFn any
+                        thunk, ok := callResA.(*interpreter.Thunk)
+                        if !ok {
+                            nextFn = callResA
+                        } else {
+                            forced, err := ip.Force(thunk)
+                            if err != nil {
+                                return nil, err
+                            }
+                            nextFn = forced
+                        }
+                        callRes, err := ip.FnCall(nextFn, v, callsite)
+                        if err != nil {
+                            return nil, err
+                        }
+                        switch res := callRes.(type) {
+                        case *interpreter.Thunk:
+                            result[k] = res
+                        default:
+                            result[k] = interpreter.NewThunkEvaluated(callRes)
+                        }
+                    }
+
+                    return result, nil
+                }), nil
+            })),
             "foldl'": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 argFnT := argT
                 return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {

@@ -3,4 +3,5 @@
     getAttr = builtins.getAttr;
     attrNames = builtins.attrNames;
     attrValues = builtins.attrValues;
+    mapAttrs = builtins.mapAttrs;
 }
