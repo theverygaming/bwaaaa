@@ -1,5 +1,0 @@
-{ pkgsInit, ...}:
-{
-    gcc_unwrapped = pkgsInit.callPackage (builtins.import "./gcc_unwrapped.bwaaaa") {};
-    gcc_wrapped = pkgsInit.callPackage (builtins.import "./gcc_wrapped.bwaaaa") {};
-}

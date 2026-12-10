@@ -1,4 +1,0 @@
-{ pkgsInit, ...}:
-{
-    make = pkgsInit.callPackage (builtins.import "./make.bwaaaa") {};
-}

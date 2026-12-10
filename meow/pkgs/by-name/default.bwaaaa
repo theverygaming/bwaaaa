@@ -1,9 +1,7 @@
 { pkgsInit, lib, ...}: 
 let
-    imports = [
-        "./bi/default.bwaaaa"
-        "./gc/default.bwaaaa"
-        "./ma/default.bwaaaa"
-    ];
+    dirListing = path: ftype: lib.map (x: x.name) (lib.filter (x: x.value == ftype) (lib.attrsToList (lib.readDir path)));
+    dirNames = dirListing "./" "directory";
+    allFiles = lib.foldl' (acc: elem: acc + (lib.map (x: { name = lib.substring 0 ((lib.stringLength x) - (lib.stringLength ".bwaaaa")) x; path = "./" + elem + "/" + x; }) (dirListing ("./" + elem) "regular"))) [] dirNames;
 in
-lib.foldl' (acc: elem: acc + (builtins.import elem {pkgsInit = pkgsInit; lib = lib;})) {} imports
+lib.foldl' (acc: elem: acc + ({ (elem.name + "") = pkgsInit.callPackage (builtins.import elem.path) {}; })) {} allFiles

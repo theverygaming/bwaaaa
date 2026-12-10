@@ -1,4 +1,0 @@
-{ pkgsInit, ...}:
-{
-    binutils_unwrapped = pkgsInit.callPackage (builtins.import "./binutils_unwrapped.bwaaaa") {};
-}
