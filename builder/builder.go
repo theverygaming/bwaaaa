@@ -16,6 +16,7 @@ import "encoding/base64"
 import "os/user"
 import "strconv"
 import "bwaaaa/bwaaaa/recipe"
+import "runtime"
 
 type Builder interface {
 	Build(drv *derivation.Derivation) (string, error)
@@ -231,6 +232,9 @@ func (builder *OciBuilder) build(
 		f.Close()
 		buildEnv = append(buildEnv, "BUILD_FILE_" + strings.ToUpper(bf.Key) + "=" + p)
 	}
+
+	// build job count
+	buildEnv = append(buildEnv, "BWAAAA_BUILD_JOBS=" + strconv.Itoa(runtime.NumCPU()))
 
 	containerMounts := []any{
 		map[string]any{
