@@ -1,6 +1,6 @@
 // big thanks to: https://matklad.github.io/2020/04/13/simple-but-powerful-pratt-parsing.html
 package parser
-
+// FIXME: in attrset fix that u need to { (computed + "") = 1; }. Idea: lookahead for ( and note it down and then interpret Identifiers differently!. When this is fixed also search for that pattern ((name + "") or (name+"")) everywhere and remove it
 import "bwaaaa/bwaaaa/lexer"
 import "bwaaaa/bwaaaa/ast"
 import "errors"
