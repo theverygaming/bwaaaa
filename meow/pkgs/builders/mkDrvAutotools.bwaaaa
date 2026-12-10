@@ -10,7 +10,7 @@ in
 # first the attributes that can always be overridden by the user
 {
     configurePhase = "./configure --prefix=\"$out\" " + (lib.concatStringsSep " " userAttrs.configureFlags);
-    buildPhase = "make";
+    buildPhase = "make -j$BWAAAA_BUILD_JOBS";
     installPhase = "make install";
 }
 # then the user's attributes
