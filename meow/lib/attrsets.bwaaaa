@@ -1,7 +1,10 @@
 { lib, ... }:
-{
+rec {
     getAttr = builtins.getAttr;
     attrNames = builtins.attrNames;
     attrValues = builtins.attrValues;
     mapAttrs = builtins.mapAttrs;
+    mapAttrsToList = fn: attrs: attrValues (mapAttrs fn attrs);
+    attrsToList = mapAttrsToList nameValuePair;
+    nameValuePair = name: value: { name = name; value = value; };
 }
