@@ -78,10 +78,10 @@ type FnDefAttrs struct {
 }
 
 type FnDefExternal struct {
-	fn func(ip *Interpreter, arg *Thunk) (any, error)
+	fn func(ip *Interpreter, arg *Thunk, callsite *ast.LocationInfo) (any, error)
 }
 
-func NewFnDefExternal(fn func(ip *Interpreter, arg *Thunk) (any, error)) FnDefExternal {
+func NewFnDefExternal(fn func(ip *Interpreter, arg *Thunk, callsite *ast.LocationInfo) (any, error)) FnDefExternal {
 	return FnDefExternal{fn: fn}
 }
 
@@ -97,8 +97,8 @@ func (ip *Interpreter) Force(thunk *Thunk) (any, error) {
 	return ip.force(thunk)
 }
 
-func (ip *Interpreter) FnCall(fn any, arg *Thunk) (any, error) {
-	return ip.fnCall(fn, arg)
+func (ip *Interpreter) FnCall(fn any, arg *Thunk, callsite *ast.LocationInfo) (any, error) {
+	return ip.fnCall(fn, arg, callsite)
 }
 
 func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
@@ -205,6 +205,7 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 		return val, nil
 	case ast.FnCall:
 		// prepare call
+		callsite := node.Loc()
 		fn, err := ip.evalForce(node.Fn, env)
 		if err != nil {
 			return fn, err
@@ -217,7 +218,7 @@ func (ip *Interpreter) eval(expr ast.Expr, env *Env) (any, error) {
 			value: nil,
 		}
 		// actually call
-		return ip.fnCall(fn, arg)
+		return ip.fnCall(fn, arg, &callsite)
 	case ast.Lambda:
 		arg, isIdent := node.Arg.(ast.Identifier)
 		if isIdent {
@@ -469,7 +470,7 @@ func (ip *Interpreter) force(val any) (any, error) {
 	return thunk.value, nil
 }
 
-func (ip *Interpreter) fnCall(fn any, arg *Thunk) (any, error) {
+func (ip *Interpreter) fnCall(fn any, arg *Thunk, callsite *ast.LocationInfo) (any, error) {
 	fnDef, isFnDef := fn.(FnDef)
 	if isFnDef {
 		callEnv := NewEnv(fnDef.env)
@@ -537,7 +538,7 @@ func (ip *Interpreter) fnCall(fn any, arg *Thunk) (any, error) {
 	}
 	fnDefExternal, ExFnDefExternal := fn.(FnDefExternal)
 	if ExFnDefExternal {
-		return fnDefExternal.fn(ip, arg)
+		return fnDefExternal.fn(ip, arg, callsite)
 	}
 	attrs, ok := fn.(map[string]*Thunk)
 	if ok {
@@ -546,7 +547,7 @@ func (ip *Interpreter) fnCall(fn any, arg *Thunk) (any, error) {
 			if err != nil {
 				return nil, err
 			}
-			nextFnT, err := ip.fnCall(functor, NewThunkEvaluated(attrs))
+			nextFnT, err := ip.fnCall(functor, NewThunkEvaluated(attrs), callsite)
 			if err != nil {
 				return nil, err
 			}
@@ -554,7 +555,7 @@ func (ip *Interpreter) fnCall(fn any, arg *Thunk) (any, error) {
 			if err != nil {
 				return nil, err
 			}
-			return ip.fnCall(nextFn, arg)
+			return ip.fnCall(nextFn, arg, callsite)
 		}
 	}
 	return nil, fmt.Errorf("expected FnDef, FnDefAttrs, FnDefExternal or attrset with __functor for fnCall, got %T", fn)

@@ -18,6 +18,7 @@ import "bwaaaa/bwaaaa/builder"
 import "unicode/utf8"
 import "sort"
 import "strconv"
+import "bwaaaa/bwaaaa/ast"
 
 func importSearch(path string, paths []string, allowedRoots []string) (string, error) {
     if path == "" {
@@ -86,7 +87,7 @@ func main() {
     //fmt.Println(expr.Dump(0, 2))
     env := map[string]*interpreter.Thunk{
         "builtins": interpreter.NewThunkEvaluated(map[string]*interpreter.Thunk{
-            "abort": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "abort": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 arg, err := ip.Force(argT)
                 if err != nil {
                     return nil, err
@@ -97,9 +98,9 @@ func main() {
                     return nil, fmt.Errorf("abort called! with unknown arg of type %T: %v", arg, arg)
                 }
             })),
-            "warn": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "warn": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 argMsgT := argT
-                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                     argRetT := argT
 
                     argMsgI, err := ip.Force(argMsgT)
@@ -115,9 +116,9 @@ func main() {
                     return argRetT, nil
                 }), nil
             })),
-            "toString": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
-                var toStringFn func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (string, error)
-                toStringFn = func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (string, error) {
+            "toString": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
+                var toStringFn func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (string, error)
+                toStringFn = func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (string, error) {
                     arg, err := ip.Force(argT)
                     if err != nil {
                         return "", err
@@ -134,7 +135,7 @@ func main() {
                         if err != nil {
                             return "", err
                         }
-                        callRes, err := ip.FnCall(fn, interpreter.NewThunkEvaluated(argval))
+                        callRes, err := ip.FnCall(fn, interpreter.NewThunkEvaluated(argval), callsite)
                         if err != nil {
                             return "", err
                         }
@@ -159,7 +160,7 @@ func main() {
                     case []*interpreter.Thunk:
                         out := ""
                         for i, t := range argval {
-                            s, err := toStringFn(ip, t)
+                            s, err := toStringFn(ip, t, callsite)
                             if err != nil {
                                 return "", err
                             }
@@ -181,9 +182,9 @@ func main() {
                         return "", fmt.Errorf("toString called with unknown arg of type %T: %v", arg, arg)
                     }
                 }
-                return toStringFn(ip, argT)
+                return toStringFn(ip, argT, callsite)
             })),
-            "stringLength": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "stringLength": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 arg, err := ip.Force(argT)
                 if err != nil {
                     return nil, err
@@ -194,11 +195,11 @@ func main() {
                 }
                 return int64(utf8.RuneCountInString(argStr)), nil
             })),
-            "substring": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "substring": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 argStartT := argT
-                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                     argLenT := argT
-                    return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                    return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                         argStrT := argT
 
                         argStartI, err := ip.Force(argStartT)
@@ -253,9 +254,9 @@ func main() {
                     }), nil
                 }), nil
             })),
-            "genList": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "genList": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 argFnT := argT
-                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                     argLenT := argT
 
                     argFn, err := ip.Force(argFnT)
@@ -274,7 +275,7 @@ func main() {
 
                     items := []*interpreter.Thunk{}
                     for i := int64(0); i < argLen; i++ {
-                        callRes, err := ip.FnCall(argFn, interpreter.NewThunkEvaluated(i))
+                        callRes, err := ip.FnCall(argFn, interpreter.NewThunkEvaluated(i), callsite)
                         if err != nil {
                             return nil, err
                         }
@@ -289,7 +290,7 @@ func main() {
                     return items, nil
                 }), nil
             })),
-            "length": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "length": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 arg, err := ip.Force(argT)
                 if err != nil {
                     return nil, err
@@ -300,7 +301,7 @@ func main() {
                 }
                 return int64(len(argList)), nil
             })),
-            "isFunction": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "isFunction": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 arg, err := ip.Force(argT)
                 if err != nil {
                     return nil, err
@@ -312,7 +313,7 @@ func main() {
                     return false, nil
                 }
             })),
-            "first": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "first": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 arg, err := ip.Force(argT)
                 if err != nil {
                     return nil, err
@@ -323,7 +324,7 @@ func main() {
                 }
                 return argList[0], nil
             })),
-            "last": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "last": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 arg, err := ip.Force(argT)
                 if err != nil {
                     return nil, err
@@ -334,9 +335,9 @@ func main() {
                 }
                 return argList[len(argList)-1], nil
             })),
-            "elemAt": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "elemAt": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 argListT := argT
-                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                     argIdxT := argT
 
                     argListI, err := ip.Force(argListT)
@@ -360,9 +361,9 @@ func main() {
                     return argList[argIdx], nil
                 }), nil
             })),
-            "getAttr": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "getAttr": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 argKeyT := argT
-                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                     argAttrsT := argT
 
                     argAttrsI, err := ip.Force(argAttrsT)
@@ -391,11 +392,11 @@ func main() {
                     return value, nil
                 }), nil
             })),
-            "foldl'": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "foldl'": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 argFnT := argT
-                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                     argAccT := argT
-                    return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                    return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                         argListT := argT
 
                         argFn, err := ip.Force(argFnT)
@@ -418,7 +419,7 @@ func main() {
                         }
 
                         for _, e := range argList {
-                            callResA, err := ip.FnCall(argFn, interpreter.NewThunkEvaluated(argAcc))
+                            callResA, err := ip.FnCall(argFn, interpreter.NewThunkEvaluated(argAcc), callsite)
                             if err != nil {
                                 return nil, err
                             }
@@ -433,7 +434,7 @@ func main() {
                                 }
                                 nextFn = forced
                             }
-                            callResB, err := ip.FnCall(nextFn, e)
+                            callResB, err := ip.FnCall(nextFn, e, callsite)
                             if err != nil {
                                 return nil, err
                             }
@@ -453,9 +454,9 @@ func main() {
                     }), nil
                 }), nil
             })),
-            "map": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "map": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 argFnT := argT
-                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                     argListT := argT
 
                     argFn, err := ip.Force(argFnT)
@@ -474,7 +475,7 @@ func main() {
 
                     result := []*interpreter.Thunk{}
                     for _, e := range argList {
-                        callRes, err := ip.FnCall(argFn, e)
+                        callRes, err := ip.FnCall(argFn, e, callsite)
                         if err != nil {
                             return nil, err
                         }
@@ -489,9 +490,9 @@ func main() {
                     return result, nil
                 }), nil
             })),
-            "filter": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "filter": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 argFnT := argT
-                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                     argListT := argT
 
                     argFn, err := ip.Force(argFnT)
@@ -510,7 +511,7 @@ func main() {
 
                     result := []*interpreter.Thunk{}
                     for _, e := range argList {
-                        callResA, err := ip.FnCall(argFn, e)
+                        callResA, err := ip.FnCall(argFn, e, callsite)
                         if err != nil {
                             return nil, err
                         }
@@ -537,9 +538,9 @@ func main() {
                     return result, nil
                 }), nil
             })),
-            "sort": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "sort": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 argFnT := argT
-                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                     argListT := argT
 
                     argFn, err := ip.Force(argFnT)
@@ -564,7 +565,7 @@ func main() {
                         if sortError != nil {
                             return false
                         }
-                        callResA, err := ip.FnCall(argFn, result[i])
+                        callResA, err := ip.FnCall(argFn, result[i], callsite)
                         if err != nil {
                             sortError = err
                             return false
@@ -581,7 +582,7 @@ func main() {
                             }
                             nextFn = forced
                         }
-                        callResB, err := ip.FnCall(nextFn, result[j])
+                        callResB, err := ip.FnCall(nextFn, result[j], callsite)
                         if err != nil {
                             sortError = err
                             return false
@@ -612,18 +613,23 @@ func main() {
                     return result, nil
                 }), nil
             })),
-            "import": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "import": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 arg, err := ip.Force(argT)
                 if err != nil {
                     return nil, err
                 }
                 if argStr, isString := arg.(string); isString {
+                    importPaths := []string{}
+                    if callsite.File != "" {
+                        importPaths = append(importPaths, filepath.Dir(callsite.File))
+                    }
                     cwd, err := os.Getwd()
                     if err != nil {
                         return nil, err
                     }
+                    importPaths = append(importPaths, cwd)
                     // prepare path
-                    path, err := importSearch(argStr, []string{cwd}, []string{"/"})
+                    path, err := importSearch(argStr, importPaths, []string{"/"})
                     if err != nil {
                         return nil, err
                     }
@@ -652,7 +658,7 @@ func main() {
                     return nil, fmt.Errorf("import called with non-string argument %T: %v", arg, arg)
                 }
             })),
-            "fetchhttp": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "fetchhttp": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 arg, err := ip.Force(argT)
                 if err != nil {
                     return nil, err
@@ -831,7 +837,7 @@ func main() {
 
                 return derivation.New(name, []string{"out"}, derivation.OutputFixed, storeHashBytes)
             })),
-            "derivation": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "derivation": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 arg, err := ip.Force(argT)
                 if err != nil {
                     return nil, err
@@ -1102,10 +1108,10 @@ func main() {
 
                 return drv, nil
             })),
-            "outPathPlaceholder": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "outPathPlaceholder": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 argDerivationT := argT
 
-                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                     argOutputNameT := argT
 
                     argDerivationF, err := ip.Force(argDerivationT)
@@ -1134,7 +1140,7 @@ func main() {
                     return hash, nil
                 }), nil
             })),
-            "selfOutPathPlaceholder": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk) (any, error) {
+            "selfOutPathPlaceholder": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 argOutputNameF, err := ip.Force(argT)
                 if err != nil {
                     return nil, err
