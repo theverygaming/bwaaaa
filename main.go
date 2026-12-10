@@ -19,6 +19,55 @@ import "unicode/utf8"
 import "sort"
 import "strconv"
 
+func importSearch(path string, paths []string, allowedRoots []string) (string, error) {
+    if path == "" {
+        return "", fmt.Errorf("importSearch: empty path given")
+    }
+
+    allowedRootsClean := []string{}
+    for _, r := range allowedRoots {
+        abspath, err := filepath.Abs(r)
+        if err != nil {
+            return "", err
+        }
+        allowedRootsClean = append(allowedRootsClean, abspath)
+    }
+
+    checkPath := func (path string) (string, bool) {
+        resolved, err := filepath.EvalSymlinks(path)
+        if err != nil {
+            return "", false
+        }
+        resolved, err = filepath.Abs(resolved)
+        if err != nil {
+            return "", false
+        }
+        for _, r := range allowedRootsClean {
+            // thanks https://stackoverflow.com/a/62529061
+            rel, err := filepath.Rel(r, resolved)
+            if err != nil {
+                return "", false
+            }
+            return resolved, !strings.HasPrefix(rel, ".." + string(filepath.Separator)) && rel != ".."
+        }
+        return "", false
+    }
+
+    if filepath.IsAbs(path) {
+        if p, ok := checkPath(path); ok {
+            return p, nil
+        }
+    } else {
+        for _, incdir := range paths {
+            if p, ok := checkPath(filepath.Join(incdir, path)); ok {
+                return p, nil
+            }
+        }
+    }
+
+    return "", fmt.Errorf("importSearch: path '%s' could not be found or is disallowed", path)
+}
+
 func main() {
     st, err := store.New("./meowstore/")
     if err != nil {
@@ -28,7 +77,7 @@ func main() {
     if err != nil {
         log.Fatal(err)
     }
-    lex := lexer.New(string(content))
+    lex := lexer.New(string(content), "meow/meow.bwaaaa")
     expr, err := parser.Parse(lex)
     if err != nil {
         log.Fatal(err)
@@ -569,31 +618,35 @@ func main() {
                     return nil, err
                 }
                 if argStr, isString := arg.(string); isString {
+                    cwd, err := os.Getwd()
+                    if err != nil {
+                        return nil, err
+                    }
                     // prepare path
-                    abspath, err := filepath.Abs(argStr)
+                    path, err := importSearch(argStr, []string{cwd}, []string{"/"})
                     if err != nil {
                         return nil, err
                     }
                     // check if already imported
-                    val, exists := importedFiles[abspath]
+                    val, exists := importedFiles[path]
                     if exists {
                         return val, nil
                     }
                     // parse
-                    content, err := os.ReadFile(abspath)
+                    content, err := os.ReadFile(path)
                     if err != nil {
                         return nil, err
                     }
-                    expr, err := parser.Parse(lexer.New(string(content)))
+                    expr, err := parser.Parse(lexer.New(string(content), path))
                     if err != nil {
-                        return nil, fmt.Errorf("Parse error when importing %s: %w", abspath, err)
+                        return nil, fmt.Errorf("Parse error when importing %s: %w", path, err)
                     }
                     // eval & save to list of imported files
                     val, err = ip.EvalLazy(expr)
                     if err != nil {
                         return nil, err
                     }
-                    importedFiles[abspath] = val
+                    importedFiles[path] = val
                     return val, nil
                 } else {
                     return nil, fmt.Errorf("import called with non-string argument %T: %v", arg, arg)
