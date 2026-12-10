@@ -72,7 +72,7 @@ exit 1
                     ];
                     inputs = (lib.lists.foldl' (acc: elem: acc + [ { derivation = elem.derivation.derivation; output = elem.output; } ]) [] (utilsInputs + allBuildInputs + allNativeBuildInputs + extraBuildInputs));
                     outputs = attrs.outputs;
-                    env = (lib.foldl' (acc: elem: acc + {(elem + "") = builtins.selfOutPathPlaceholder elem;}) {} attrs.outputs) + (if attrs.src != null then { src = builtins.outPathPlaceholder attrs.src.derivation "out"; } else {}) + attrs.env;
+                    env = { SHELL = shellPath; } + (lib.foldl' (acc: elem: acc + {(elem + "") = builtins.selfOutPathPlaceholder elem;}) {} attrs.outputs) + (if attrs.src != null then { src = builtins.outPathPlaceholder attrs.src.derivation "out"; } else {}) + attrs.env;
                     buildFiles = {
                         script = 
                         let
