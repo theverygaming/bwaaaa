@@ -32,6 +32,7 @@ in
                             binutils_unwrapped = prev.binutils_unwrapped.override (finalAttrs: previousAttrs: gccAndBintuilsFix);
                             gcc_unwrapped = prev.gcc_unwrapped.override (finalAttrs: previousAttrs: gccAndBintuilsFix);
                             fetchurl = prev.earlyFetchurl;
+                            busybox = prevStage.busybox;
                         })
                     ];
                 })

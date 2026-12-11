@@ -1,4 +1,4 @@
-{ lib, ... }: { buildPlatform, hostPlatform, targetPlatform, shellPath, utilsInputs }:
+{ lib, ... }: { buildPlatform, hostPlatform, targetPlatform, shellPath, utilsInputs, withPosixBin ? false }:
 let
     getPropagated = name: deps: (
         lib.lists.foldl'
@@ -37,6 +37,7 @@ fi
 echo \"unpackPhase could not extract sources\"
 exit 1
 ";
+                    fixupPhase = lib.foldl' (acc: elem: acc + "patchShebangs \"$" + elem + "\" \"$HOST_PATH\" error\n") "" attrs.outputs;
                     buildInputs = [];
                     propagatedBuildInputs = []; # automatically propagated to all derivations depending on this one
                     nativeBuildInputs = []; # executable on the builder (added to PATH)
@@ -82,7 +83,9 @@ exit 1
                         in
                         (
                             "set -eu\n"
-                            + "mkdir /bin\nln -s $(which sh) /bin/sh\nmkdir -p /usr/bin\nln -s $(which env) /usr/bin/env\n"
+                            + "mkdir -p /tmp\n"
+                            + (builtins.readFile "./patch-shebangs.sh") + "\n"
+                            + (if withPosixBin then "mkdir /bin\nln -s $(which sh) /bin/sh\nmkdir -p /usr/bin\nln -s $(which env) /usr/bin/env\n" else "")
                             + phasesDef
                             + phasesCall
                         );

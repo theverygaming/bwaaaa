@@ -3,6 +3,7 @@
     fetchurl,
     gcc_wrapped, # yes, this derivation depends on itself (gcc_wrapped depends on gcc_unwrapped again), but actually this is overwritten by the bootstrap stage which makes it depend on the previous stage compiler
     binutils_unwrapped,
+    busybox,
     disableBootstrap ? true, # by default we don't need a 3-stage bootstrap, we do that ourselves!
     ...
 }:
@@ -32,6 +33,7 @@ mkDrvAutotools (finalAttrs: {
         { derivation = gmp; output = "out"; }
         { derivation = mpc; output = "out"; }
         { derivation = binutils_unwrapped; output = "out"; }
+        { derivation = busybox; output = "out"; }
     ];
     postUnpack = (
         "mkdir mpfr\ntar -xf" + (builtins.outPathPlaceholder mpfr.derivation "out") + " -C mpfr --strip-components=1\n"

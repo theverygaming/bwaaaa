@@ -1,10 +1,11 @@
-{stdenv, gcc_unwrapped, ...}:
+{stdenv, gcc_unwrapped, busybox, ...}:
 stdenv.mkDerivation (finalAttrs: {
     pname = "gcc-wrapped";
     version = gcc_unwrapped.attrs.version;
     unpackPhase = "";
     propagatedBuildInputs = [
         { derivation = gcc_unwrapped; output = "out"; }
+        { derivation = busybox; output = "out"; }
     ];
     buildPhase = let
         pgcc = builtins.outPathPlaceholder gcc_unwrapped.derivation "out";
