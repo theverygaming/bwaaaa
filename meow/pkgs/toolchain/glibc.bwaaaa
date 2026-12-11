@@ -1,0 +1,23 @@
+{
+    mkDrvAutotools,
+    fetchurl,
+    gcc_wrapped,
+    ...
+}:
+mkDrvAutotools (finalAttrs: {
+    pname = "glibc";
+    version = "2.44";
+    src = fetchurl {
+        url = "http://ftp.gnu.org/gnu/glibc/glibc-" + finalAttrs.version + ".tar.xz";
+        hash = "sha256-A9PeAR43gDqEi7j8FlY8ABw/EvB8hNdJ3NuF41+575M=";
+    };
+    nativeBuildInputs = [
+        { derivation = gcc_wrapped; output = "out"; }
+    ];
+    preConfigure = "mkdir build && cd build && ln -s ../configure ./configure";
+    configureFlags = [
+        "--disable-nscd"
+        "--enable-kernel=5.10" # FIXME: grab kernel headers!
+    ];
+    outputMode = "ca";
+})
