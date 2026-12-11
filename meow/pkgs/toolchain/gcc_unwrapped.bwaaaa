@@ -39,9 +39,9 @@ mkDrvAutotools (finalAttrs: {
         (busybox.out)
     ];
     postUnpack = (
-        "mkdir mpfr\ntar -xf" + (builtins.outPathPlaceholder mpfr.derivation "out") + " -C mpfr --strip-components=1\n"
-        + "mkdir gmp\ntar -xf" + (builtins.outPathPlaceholder gmp.derivation "out") + " -C gmp --strip-components=1\n"
-        + "mkdir mpc\ntar -xf" + (builtins.outPathPlaceholder mpc.derivation "out") + " -C mpc --strip-components=1\n"
+        "mkdir mpfr\ntar -xf" + (mpfr.out.path) + " -C mpfr --strip-components=1\n"
+        + "mkdir gmp\ntar -xf" + (gmp.out.path) + " -C gmp --strip-components=1\n"
+        + "mkdir mpc\ntar -xf" + (mpc.out.path) + " -C mpc --strip-components=1\n"
     );
     nativeBuildInputs = [
         (gcc_wrapped.out)
@@ -50,8 +50,8 @@ mkDrvAutotools (finalAttrs: {
         ("--build=" + (platform2gnu stdenv.buildPlatform))
         ("--host=" + (platform2gnu stdenv.hostPlatform))
         ("--target=" + (platform2gnu stdenv.targetPlatform))
-        ("--with-as=" + (builtins.outPathPlaceholder binutils_unwrapped.derivation "out") + "/bin/as")
-        ("--with-ld=" + (builtins.outPathPlaceholder binutils_unwrapped.derivation "out") + "/bin/ld")
+        ("--with-as=" + (binutils_unwrapped.out.path) + "/bin/as")
+        ("--with-ld=" + (binutils_unwrapped.out.path) + "/bin/ld")
         "--enable-languages=c,c++"
         # generally bullshit we don't need
         "--disable-fixincludes"

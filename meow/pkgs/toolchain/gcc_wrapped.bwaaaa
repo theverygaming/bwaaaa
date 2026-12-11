@@ -8,7 +8,7 @@ stdenv.mkDerivation (finalAttrs: {
         (busybox.out)
     ];
     buildPhase = let
-        pgcc = builtins.outPathPlaceholder gcc_unwrapped.derivation "out";
+        pgcc = gcc_unwrapped.out.path;
         platform2gnu = builtins.import "./gnutargets.bwaaaa" { lib = lib; };
     in
 "mkdir bin

@@ -153,7 +153,7 @@ exit 1
                     overrideAttrs = fn: stdenv.mkDerivation (lib.extends fn drvFn);
                 };
             in
-            result + (lib.mapListToAttrs (o: { name = o; value = { derivation = result; output = o; }; }) attrs.outputs);
+            result + (lib.mapListToAttrs (o: { name = o; value = { derivation = result; output = o; path = builtins.outPathPlaceholder (result.derivation) o; }; }) attrs.outputs);
     };
 in
 stdenv
