@@ -371,7 +371,7 @@ func main() {
                 }
                 argAttrs, ok := argAttrsI.(map[string]*interpreter.Thunk)
                 if !ok {
-                    return nil, fmt.Errorf("attrNames called with unknown arg for list of type %T: %v", argAttrsI, argAttrsI)
+                    return nil, fmt.Errorf("attrNames called with unknown arg for attrs of type %T: %v", argAttrsI, argAttrsI)
                 }
 
                 sortedKeys := []string{}
@@ -396,7 +396,7 @@ func main() {
                 }
                 argAttrs, ok := argAttrsI.(map[string]*interpreter.Thunk)
                 if !ok {
-                    return nil, fmt.Errorf("attrValues called with unknown arg for list of type %T: %v", argAttrsI, argAttrsI)
+                    return nil, fmt.Errorf("attrValues called with unknown arg for attrs of type %T: %v", argAttrsI, argAttrsI)
                 }
 
                 sortedKeys := []string{}
@@ -423,7 +423,7 @@ func main() {
                     }
                     argAttrs, ok := argAttrsI.(map[string]*interpreter.Thunk)
                     if !ok {
-                        return nil, fmt.Errorf("getAttr called with unknown arg for list of type %T: %v", argAttrsI, argAttrsI)
+                        return nil, fmt.Errorf("getAttr called with unknown arg for attrs of type %T: %v", argAttrsI, argAttrsI)
                     }
 
                     argKeyI, err := ip.Force(argKeyT)
@@ -454,7 +454,7 @@ func main() {
                     }
                     argAttrs, ok := argAttrsI.(map[string]*interpreter.Thunk)
                     if !ok {
-                        return nil, fmt.Errorf("hasAttr called with unknown arg for list of type %T: %v", argAttrsI, argAttrsI)
+                        return nil, fmt.Errorf("hasAttr called with unknown arg for attrs of type %T: %v", argAttrsI, argAttrsI)
                     }
 
                     argKeyI, err := ip.Force(argKeyT)
