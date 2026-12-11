@@ -108,7 +108,7 @@ exit 1
                     resolvedDepsTargetTarget
                 );
 
-                phasesToRun = phaseNames; # for later, will let us disable certain phases via some attrs
+                phasesToRun = phaseNames; # for later, will let us disable certain phases via some attrs (simply add a filter here)
                 makePath = inputs: (lib.lists.foldl' (acc: elem: acc + (if acc != "" then ":" else "") + (builtins.outPathPlaceholder (elem.derivation.derivation) (elem.output)) + "/bin") "" inputs);
             in {
                 propagatedBuildInputs = fixedPropagatedBuildInputs;
