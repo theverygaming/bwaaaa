@@ -91,7 +91,7 @@ in
             };
             outputMode = "ca";
         };
-        bootstrapStdenv = (builtins.import "../../init.bwaaaa") { lib = lib; } {
+        bootstrapStdenv = (import "../../init.bwaaaa") { lib = lib; } {
             buildPlatform = cfg.buildPlatform;
             hostPlatform = cfg.buildPlatform;
             targetPlatform = cfg.buildPlatform;
@@ -102,7 +102,7 @@ in
             ];
             withPosixBin = true; # our bootstrap gcc seems to rely on /bin/sh or something :(
         };
-        bootstrapPkgs0 = (builtins.import "../../../default.bwaaaa" { lib = lib; }).mkPkgs {stdenv = bootstrapStdenv; overlays = [
+        bootstrapPkgs0 = (import "../../../default.bwaaaa" { lib = lib; }).mkPkgs {stdenv = bootstrapStdenv; overlays = [
             (final: prev: {
                 fetchurl = prev.earlyFetchurl;
             })

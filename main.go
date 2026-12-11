@@ -876,51 +876,6 @@ func main() {
                 }
                 return string(content), nil
             })),
-            "import": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
-                arg, err := ip.Force(argT)
-                if err != nil {
-                    return nil, err
-                }
-                if argStr, isString := arg.(string); isString {
-                    importPaths := []string{}
-                    if callsite.File != "" {
-                        importPaths = append(importPaths, filepath.Dir(callsite.File))
-                    }
-                    cwd, err := os.Getwd()
-                    if err != nil {
-                        return nil, err
-                    }
-                    importPaths = append(importPaths, cwd)
-                    // prepare path
-                    path, err := importSearch(argStr, importPaths, []string{"/"})
-                    if err != nil {
-                        return nil, err
-                    }
-                    // check if already imported
-                    val, exists := importedFiles[path]
-                    if exists {
-                        return val, nil
-                    }
-                    // parse
-                    content, err := os.ReadFile(path)
-                    if err != nil {
-                        return nil, err
-                    }
-                    expr, err := parser.Parse(lexer.New(string(content), path))
-                    if err != nil {
-                        return nil, fmt.Errorf("Parse error when importing %s: %w", path, err)
-                    }
-                    // eval & save to list of imported files
-                    val, err = ip.EvalLazy(expr)
-                    if err != nil {
-                        return nil, err
-                    }
-                    importedFiles[path] = val
-                    return val, nil
-                } else {
-                    return nil, fmt.Errorf("import called with non-string argument %T: %v", arg, arg)
-                }
-            })),
             "fetchhttp": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 arg, err := ip.Force(argT)
                 if err != nil {
@@ -1421,6 +1376,51 @@ func main() {
                 return hash, nil
             })),
         }),
+        "import": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
+            arg, err := ip.Force(argT)
+            if err != nil {
+                return nil, err
+            }
+            if argStr, isString := arg.(string); isString {
+                importPaths := []string{}
+                if callsite.File != "" {
+                    importPaths = append(importPaths, filepath.Dir(callsite.File))
+                }
+                cwd, err := os.Getwd()
+                if err != nil {
+                    return nil, err
+                }
+                importPaths = append(importPaths, cwd)
+                // prepare path
+                path, err := importSearch(argStr, importPaths, []string{"/"})
+                if err != nil {
+                    return nil, err
+                }
+                // check if already imported
+                val, exists := importedFiles[path]
+                if exists {
+                    return val, nil
+                }
+                // parse
+                content, err := os.ReadFile(path)
+                if err != nil {
+                    return nil, err
+                }
+                expr, err := parser.Parse(lexer.New(string(content), path))
+                if err != nil {
+                    return nil, fmt.Errorf("Parse error when importing %s: %w", path, err)
+                }
+                // eval & save to list of imported files
+                val, err = ip.EvalLazy(expr)
+                if err != nil {
+                    return nil, err
+                }
+                importedFiles[path] = val
+                return val, nil
+            } else {
+                return nil, fmt.Errorf("import called with non-string argument %T: %v", arg, arg)
+            }
+        })),
     }
     ip := interpreter.New(env)
     val, err := ip.Eval(expr)

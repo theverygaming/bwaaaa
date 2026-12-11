@@ -4,4 +4,4 @@ let
     dirNames = dirListing "./" "directory";
     allFiles = lib.foldl' (acc: elem: acc + (lib.map (x: { name = lib.substring 0 ((lib.stringLength x) - (lib.stringLength ".bwaaaa")) x; path = "./" + elem + "/" + x; }) (dirListing ("./" + elem) "regular"))) [] dirNames;
 in
-lib.foldl' (acc: elem: acc + ({ (elem.name + "") = pkgsInit.callPackage (builtins.import elem.path) {}; })) {} allFiles
+lib.foldl' (acc: elem: acc + ({ (elem.name + "") = pkgsInit.callPackage (import elem.path) {}; })) {} allFiles

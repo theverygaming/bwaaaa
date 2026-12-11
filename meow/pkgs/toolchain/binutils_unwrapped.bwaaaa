@@ -7,7 +7,7 @@
     ...
 }:
 let
-    platform2gnu = builtins.import "./gnutargets.bwaaaa" { lib = lib; };
+    platform2gnu = import "./gnutargets.bwaaaa" { lib = lib; };
 in
 mkDrvAutotools (finalAttrs: {
     pname = "binutils";

@@ -3,7 +3,7 @@ let
     archCfgs = {
         "x86_64-linux" = (
             let
-                bootstrap = builtins.import "./early/lazy.bwaaaa" {lib = lib; arch = "x86_64-linux";};
+                bootstrap = import "./early/lazy.bwaaaa" {lib = lib; arch = "x86_64-linux";};
             in
             {
                 stage0Pkgs = bootstrap.bootstrapPkgs;
@@ -15,8 +15,8 @@ in
     bootstrapPkgs = {buildPlatform, finalHostPlatform, finalTargetPlatform}: (
         let
             cfg = lib.attrsets.getAttr buildPlatform archCfgs;
-            initStdenv = (builtins.import "../init.bwaaaa") { lib = lib; };
-            mkPkgs = (builtins.import "../../default.bwaaaa" { lib = lib; }).mkPkgs;
+            initStdenv = (import "../init.bwaaaa") { lib = lib; };
+            mkPkgs = (import "../../default.bwaaaa" { lib = lib; }).mkPkgs;
             stages = [
                 (prevStage: mkPkgs {
                     stdenv = prevStage.stdenv; # FIXME: should build a new busybox for fresh stdenv :)

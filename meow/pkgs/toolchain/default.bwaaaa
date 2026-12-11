@@ -7,4 +7,4 @@ let
         "glibc"
     ];
 in
-lib.foldl' (acc: elem: acc + { (elem+"") = pkgsInit.callPackage (builtins.import ("./" + elem + ".bwaaaa")) {}; }) {} includes
+lib.foldl' (acc: elem: acc + { (elem+"") = pkgsInit.callPackage (import ("./" + elem + ".bwaaaa")) {}; }) {} includes

@@ -1,4 +1,4 @@
 { pkgsInit, ...}:
 {
-    earlyFetchurl = pkgsInit.callPackage (builtins.import "./earlyFetchurl.bwaaaa") {};
+    earlyFetchurl = pkgsInit.callPackage (import "./earlyFetchurl.bwaaaa") {};
 }

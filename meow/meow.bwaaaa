@@ -1,6 +1,6 @@
 let
-    lib = builtins.import "./lib/default.bwaaaa" {};
-    bootstrap = (builtins.import "./pkgs/stdenv/bootstrap/buildStdenv.bwaaaa" {lib = lib;}).bootstrapPkgs {buildPlatform = "x86_64-linux"; finalHostPlatform = "x86_64-linux"; finalTargetPlatform = "x86_64-linux";};
+    lib = import "./lib/default.bwaaaa" {};
+    bootstrap = (import "./pkgs/stdenv/bootstrap/buildStdenv.bwaaaa" {lib = lib;}).bootstrapPkgs {buildPlatform = "x86_64-linux"; finalHostPlatform = "x86_64-linux"; finalTargetPlatform = "x86_64-linux";};
 in
 #bootstrap.make.derivation
 bootstrap.gcc_wrapped.derivation

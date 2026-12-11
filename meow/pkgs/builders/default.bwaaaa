@@ -1,4 +1,4 @@
 { pkgsInit, ...}:
 {
-    mkDrvAutotools = pkgsInit.callPackage (builtins.import "./mkDrvAutotools.bwaaaa") {};
+    mkDrvAutotools = pkgsInit.callPackage (import "./mkDrvAutotools.bwaaaa") {};
 }

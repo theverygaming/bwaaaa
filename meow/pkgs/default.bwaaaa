@@ -21,7 +21,7 @@ rec {
                 stdenv = stdenv;
                 callPackage = callPackageWith final;
             };
-            basePkgs = final: (pkgsInit final) + (builtins.import "./toplevel.bwaaaa" { pkgsInit = final; lib = lib; });
+            basePkgs = final: (pkgsInit final) + (import "./toplevel.bwaaaa" { pkgsInit = final; lib = lib; });
             pkgs = lib.makeExtensible (lib.extends (lib.composeManyExtensions overlays) basePkgs);
         in
         pkgs
