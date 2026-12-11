@@ -1,6 +1,7 @@
 { lib, ... }:
 rec {
     getAttr = builtins.getAttr;
+    hasAttr = builtins.hasAttr;
     attrNames = builtins.attrNames;
     attrValues = builtins.attrValues;
     mapAttrs = builtins.mapAttrs;

@@ -432,7 +432,7 @@ func main() {
                     }
                     argKey, ok := argKeyI.(string)
                     if !ok {
-                        return nil, fmt.Errorf("getAttr called with unknown arg for index of type %T: %v", argKeyI, argKeyI)
+                        return nil, fmt.Errorf("getAttr called with unknown arg for key of type %T: %v", argKeyI, argKeyI)
                     }
 
                     value, ok := argAttrs[argKey]
@@ -441,6 +441,34 @@ func main() {
                     }
 
                     return value, nil
+                }), nil
+            })),
+            "hasAttr": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
+                argKeyT := argT
+                return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
+                    argAttrsT := argT
+
+                    argAttrsI, err := ip.Force(argAttrsT)
+                    if err != nil {
+                        return nil, err
+                    }
+                    argAttrs, ok := argAttrsI.(map[string]*interpreter.Thunk)
+                    if !ok {
+                        return nil, fmt.Errorf("hasAttr called with unknown arg for list of type %T: %v", argAttrsI, argAttrsI)
+                    }
+
+                    argKeyI, err := ip.Force(argKeyT)
+                    if err != nil {
+                        return nil, err
+                    }
+                    argKey, ok := argKeyI.(string)
+                    if !ok {
+                        return nil, fmt.Errorf("hasAttr called with unknown arg for key of type %T: %v", argKeyI, argKeyI)
+                    }
+
+                    _, ok = argAttrs[argKey]
+
+                    return ok, nil
                 }), nil
             })),
             "mapAttrs": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
