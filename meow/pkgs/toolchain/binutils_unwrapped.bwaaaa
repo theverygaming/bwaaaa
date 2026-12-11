@@ -1,9 +1,14 @@
 {
+    lib,
+    stdenv,
     mkDrvAutotools,
     fetchurl,
     gcc_wrapped, # yes, circular dependency with with gcc_unwrapped as that needs binutils, this is overridden during bootstrap
     ...
 }:
+let
+    platform2gnu = builtins.import "./gnutargets.bwaaaa" { lib = lib; };
+in
 mkDrvAutotools (finalAttrs: {
     pname = "binutils";
     version = "2.47";
@@ -15,6 +20,9 @@ mkDrvAutotools (finalAttrs: {
         { derivation = gcc_wrapped; output = "out"; }
     ];
     configureFlags = [
+        ("--build=" + (platform2gnu stdenv.buildPlatform))
+        ("--host=" + (platform2gnu stdenv.hostPlatform))
+        ("--target=" + (platform2gnu stdenv.targetPlatform))
         "--disable-nls"
         "--enable-gprofng=no"
     ];

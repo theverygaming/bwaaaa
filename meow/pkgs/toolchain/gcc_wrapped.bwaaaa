@@ -1,4 +1,4 @@
-{stdenv, gcc_unwrapped, busybox, ...}:
+{lib, stdenv, gcc_unwrapped, busybox, ...}:
 stdenv.mkDerivation (finalAttrs: {
     pname = "gcc-wrapped";
     version = gcc_unwrapped.attrs.version;
@@ -9,13 +9,15 @@ stdenv.mkDerivation (finalAttrs: {
     ];
     buildPhase = let
         pgcc = builtins.outPathPlaceholder gcc_unwrapped.derivation "out";
+        platform2gnu = builtins.import "./gnutargets.bwaaaa" { lib = lib; };
     in
 "mkdir bin
 
 pgcc=\"" + pgcc + "\"
+prefix=\"" + (if (platform2gnu stdenv.hostPlatform) != (platform2gnu stdenv.targetPlatform) then (platform2gnu stdenv.targetPlatform) + "-" else "") + "\"
 
 for tool in 'gcc' 'g++' 'c++'; do
-    cat << EOF > bin/$tool
+    cat << EOF > bin/$prefix$tool
 #!/bin/sh
 will_ld=1
 if [ \"\\$#\" -eq 0 ]; then
@@ -39,10 +41,10 @@ fi
 
 export SOURCE_DATE_EPOCH=\"\\${SOURCE_DATE_EPOCH:-1506470400}\"
 
-exec $pgcc/bin/$tool \"\\$@\"
+exec $pgcc/bin/$prefix$tool \"\\$@\"
 
 EOF
-    chmod +x bin/$tool
+    chmod +x bin/$prefix$tool
 done
 ";
     installPhase = "mkdir -p $out\nmv * $out";

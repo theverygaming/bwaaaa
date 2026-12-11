@@ -1,0 +1,3 @@
+{lib, ...}: platform: lib.getAttrDefault platform (lib.abort ("gnutargets: platform " + platform + " unsupported")) {
+    "x86_64-linux" = "x86_64-pc-linux-gnu";
+}

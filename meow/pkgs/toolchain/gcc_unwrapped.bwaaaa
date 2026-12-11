@@ -1,4 +1,6 @@
 {
+    lib,
+    stdenv,
     mkDrvAutotools,
     fetchurl,
     gcc_wrapped, # yes, this derivation depends on itself (gcc_wrapped depends on gcc_unwrapped again), but actually this is overwritten by the bootstrap stage which makes it depend on the previous stage compiler
@@ -20,6 +22,7 @@ let
         url = "http://gcc.gnu.org/pub/gcc/infrastructure/mpc-1.3.1.tar.gz";
         hash = "sha256-umquALx2Nlxxd0vOr8+eC1PaWyYXwE6jSr/DyuVC8Uo=";
     };
+    platform2gnu = builtins.import "./gnutargets.bwaaaa" { lib = lib; };
 in
 mkDrvAutotools (finalAttrs: {
     pname = "gcc";
@@ -44,6 +47,9 @@ mkDrvAutotools (finalAttrs: {
         { derivation = gcc_wrapped; output = "out"; }
     ];
     configureFlags = [
+        ("--build=" + (platform2gnu stdenv.buildPlatform))
+        ("--host=" + (platform2gnu stdenv.hostPlatform))
+        ("--target=" + (platform2gnu stdenv.targetPlatform))
         ("--with-as=" + (builtins.outPathPlaceholder binutils_unwrapped.derivation "out") + "/bin/as")
         ("--with-ld=" + (builtins.outPathPlaceholder binutils_unwrapped.derivation "out") + "/bin/ld")
         "--enable-languages=c,c++"
