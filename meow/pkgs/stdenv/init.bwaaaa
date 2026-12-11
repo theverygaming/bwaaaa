@@ -110,47 +110,50 @@ exit 1
 
                 phasesToRun = phaseNames; # for later, will let us disable certain phases via some attrs (simply add a filter here)
                 makePath = inputs: (lib.lists.foldl' (acc: elem: acc + (if acc != "" then ":" else "") + (builtins.outPathPlaceholder (elem.derivation.derivation) (elem.output)) + "/bin") "" inputs);
-            in {
-                propagatedBuildInputs = fixedPropagatedBuildInputs;
-                propagatedNativeBuildInputs = fixedPropagatedNativeBuildInputs;
-                attrs = attrs;
-                derivation = builtins.derivation {
-                    name = attrs.name;
-                    buildPlatform = stdenv.buildPlatform;
-                    builder = shellPath;
-                    args = [
-                        "-c"
-                        (
-                            "export PATH=\"" + (makePath (allBuildInputs + buildUtilsInputs)) + "\";"
-                            + " export HOST_PATH=\"" + (makePath allHostInputs) + "\";"
-                            + " export TARGET_PATH=\"" + (makePath allTargetInputs) + "\";"
-                            + " exec $BUILD_FILE_SCRIPT"
-                        )
-                    ];
-                    inputs = (lib.lists.foldl' (acc: elem: acc + [ { derivation = elem.derivation.derivation; output = elem.output; } ]) [] (buildUtilsInputs + allBuildInputs + allHostInputs + allTargetInputs + (if attrs.src != null then [ ({ derivation = attrs.src; output = "out"; }) ] else [])));
-                    outputs = attrs.outputs;
-                    env = { SHELL = shellPath; } + (lib.foldl' (acc: elem: acc + {(elem + "") = builtins.selfOutPathPlaceholder elem;}) {} attrs.outputs) + (if attrs.src != null then { src = builtins.outPathPlaceholder attrs.src.derivation "out"; } else {}) + attrs.env;
-                    buildFiles = {
-                        script = 
-                        let
-                            phaseFn = name: name + "() {\necho inside " + name + "\n" + lib.getAttr name attrs + "\n}\n";
-                            phasesDef = lib.foldl' (acc: elem: acc + (phaseFn elem)) "" phasesToRun;
-                            phasesCall = lib.foldl' (acc: elem: acc + ("t0=$(date +%s)\necho running " + elem + "\n" + elem + "\n" + "t1=$(date +%s)\ntElapsed=$(( t1 - t0 ))\necho \"" + elem + " finished in $tElapsed seconds\"\n")) "" phasesToRun;
-                        in
-                        (
-                            "set -eu\n"
-                            + "mkdir -p /tmp\n"
-                            + (builtins.readFile "./patch-shebangs.sh") + "\n"
-                            + (if withPosixBin then "mkdir /bin\nln -s $(which sh) /bin/sh\nmkdir -p /usr/bin\nln -s $(which env) /usr/bin/env\n" else "")
-                            + phasesDef
-                            + phasesCall
-                        );
+
+                result = {
+                    propagatedBuildInputs = fixedPropagatedBuildInputs;
+                    propagatedNativeBuildInputs = fixedPropagatedNativeBuildInputs;
+                    attrs = attrs;
+                    derivation = builtins.derivation {
+                        name = attrs.name;
+                        buildPlatform = stdenv.buildPlatform;
+                        builder = shellPath;
+                        args = [
+                            "-c"
+                            (
+                                "export PATH=\"" + (makePath (allBuildInputs + buildUtilsInputs)) + "\";"
+                                + " export HOST_PATH=\"" + (makePath allHostInputs) + "\";"
+                                + " export TARGET_PATH=\"" + (makePath allTargetInputs) + "\";"
+                                + " exec $BUILD_FILE_SCRIPT"
+                            )
+                        ];
+                        inputs = (lib.lists.foldl' (acc: elem: acc + [ { derivation = elem.derivation.derivation; output = elem.output; } ]) [] (buildUtilsInputs + allBuildInputs + allHostInputs + allTargetInputs + (if attrs.src != null then [ ({ derivation = attrs.src; output = "out"; }) ] else [])));
+                        outputs = attrs.outputs;
+                        env = { SHELL = shellPath; } + (lib.foldl' (acc: elem: acc + {(elem + "") = builtins.selfOutPathPlaceholder elem;}) {} attrs.outputs) + (if attrs.src != null then { src = builtins.outPathPlaceholder attrs.src.derivation "out"; } else {}) + attrs.env;
+                        buildFiles = {
+                            script = 
+                            let
+                                phaseFn = name: name + "() {\necho inside " + name + "\n" + lib.getAttr name attrs + "\n}\n";
+                                phasesDef = lib.foldl' (acc: elem: acc + (phaseFn elem)) "" phasesToRun;
+                                phasesCall = lib.foldl' (acc: elem: acc + ("t0=$(date +%s)\necho running " + elem + "\n" + elem + "\n" + "t1=$(date +%s)\ntElapsed=$(( t1 - t0 ))\necho \"" + elem + " finished in $tElapsed seconds\"\n")) "" phasesToRun;
+                            in
+                            (
+                                "set -eu\n"
+                                + "mkdir -p /tmp\n"
+                                + (builtins.readFile "./patch-shebangs.sh") + "\n"
+                                + (if withPosixBin then "mkdir /bin\nln -s $(which sh) /bin/sh\nmkdir -p /usr/bin\nln -s $(which env) /usr/bin/env\n" else "")
+                                + phasesDef
+                                + phasesCall
+                            );
+                        };
+                        outputMode = attrs.outputMode;
+                        fixedHash = attrs.fixedHash;
                     };
-                    outputMode = attrs.outputMode;
-                    fixedHash = attrs.fixedHash;
+                    overrideAttrs = fn: stdenv.mkDerivation (lib.extends fn drvFn);
                 };
-                overrideAttrs = fn: stdenv.mkDerivation (lib.extends fn drvFn);
-            };
+            in
+            result + (lib.mapListToAttrs (o: { name = o; value = { derivation = result; output = o; }; }) attrs.outputs);
     };
 in
 stdenv
