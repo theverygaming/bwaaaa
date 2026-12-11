@@ -96,7 +96,7 @@ in
             hostPlatform = cfg.buildPlatform;
             targetPlatform = cfg.buildPlatform;
             shellPath = (builtins.outPathPlaceholder busybox "out") + "/bin/sh";
-            utilsInputs = [
+            buildUtilsInputs = [
                 { derivation = { derivation = busybox; }; output = "out"; }
                 { derivation = { derivation = busybox_exec; }; output = "out"; }
             ];

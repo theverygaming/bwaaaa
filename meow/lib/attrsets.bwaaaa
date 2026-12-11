@@ -9,4 +9,5 @@ rec {
     mapAttrsToList = fn: attrs: attrValues (mapAttrs fn attrs);
     attrsToList = mapAttrsToList nameValuePair;
     nameValuePair = name: value: { name = name; value = value; };
+    getAttrDefault = name: default: attrs: if hasAttr name attrs then getAttr name attrs else default;
 }

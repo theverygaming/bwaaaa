@@ -1,4 +1,4 @@
-{ lib, ... }: { buildPlatform, hostPlatform, targetPlatform, shellPath, utilsInputs, withPosixBin ? false }:
+{ lib, ... }: { buildPlatform, hostPlatform, targetPlatform, shellPath, buildUtilsInputs, withPosixBin ? false }:
 let
     getPropagated = name: deps: (
         lib.lists.foldl'
@@ -6,6 +6,18 @@ let
         []
         deps
     );
+    getSplicedDep = spliceStage: dep:
+    let
+        drv = dep.derivation;
+        resolved = if lib.isAttrs drv && lib.hasAttr "__spliced" drv then
+            let
+                got = lib.getAttr spliceStage drv.__spliced;
+            in
+            if got != null then got else lib.abort ("Dependency " + drv.attrs.name + " is not available at splice stage " + spliceStage)
+        else drv;
+    in
+    dep + { derivation = resolved; };
+    getSplicedDeps = spliceStage: deps: lib.map (getSplicedDep spliceStage) deps;
     stdenv = {
         buildPlatform = buildPlatform;
         hostPlatform = hostPlatform;
@@ -38,21 +50,64 @@ echo \"unpackPhase could not extract sources\"
 exit 1
 ";
                     fixupPhase = lib.foldl' (acc: elem: acc + "patchShebangs \"$" + elem + "\" \"$HOST_PATH\" error\n") "" attrs.outputs;
-                    buildInputs = [];
-                    propagatedBuildInputs = []; # automatically propagated to all derivations depending on this one
-                    nativeBuildInputs = []; # executable on the builder (added to PATH)
-                    propagatedNativeBuildInputs = []; # executable on the builder (added to PATH) - automatically propagated to all derivations depending on this one
+                    # dependencies
+                    depsBuildBuild = [];
+                    nativeBuildInputs = []; # buildHost
+                    depsBuildTarget = [];
+                    depsHostHost = [];
+                    buildInputs = []; # hostTarget
+                    depsTargetTarget = [];
+                    # propagated dependencies
+                    propagatedBuildInputs = [];
+                    propagatedNativeBuildInputs = [];
                     outputs = [ "out" ];
                     env = {};
                     fixedHash = null;
                 };
                 finalAttrs = lib.fix drvFn;
                 attrs = let f = defaultAttrs + finalAttrs; in { name = f.pname + "-" + f.version; } + f;
-                extraBuildInputs = if attrs.src != null then [ ({ derivation = attrs.src; output = "out"; }) ] else [];
-                fixedPropagatedBuildInputs = (getPropagated "propagatedBuildInputs" (attrs.propagatedBuildInputs)) + attrs.propagatedBuildInputs;
-                fixedPropagatedNativeBuildInputs = (getPropagated "propagatedNativeBuildInputs" (attrs.propagatedNativeBuildInputs)) + attrs.propagatedNativeBuildInputs + (getPropagated "propagatedBuildInputs" (attrs.propagatedNativeBuildInputs));
-                allBuildInputs = attrs.buildInputs + (getPropagated "propagatedBuildInputs" attrs.buildInputs) + fixedPropagatedBuildInputs;
-                allNativeBuildInputs = attrs.nativeBuildInputs + (getPropagated "propagatedNativeBuildInputs" (attrs.buildInputs + attrs.nativeBuildInputs)) + (getPropagated "propagatedBuildInputs" attrs.nativeBuildInputs) + fixedPropagatedNativeBuildInputs;
+
+                # resolved dependencies
+                resolvedDepsBuildBuild = getSplicedDeps "buildBuild" attrs.depsBuildBuild;
+                resolvedNativeBuildInputs = getSplicedDeps "buildHost" attrs.nativeBuildInputs;
+                resolvedDepsBuildTarget = getSplicedDeps "buildTarget" attrs.depsBuildTarget;
+                resolvedDepsHostHost = getSplicedDeps "hostHost" attrs.depsHostHost;
+                resolvedBuildInputs = getSplicedDeps "hostTarget" attrs.buildInputs;
+                resolvedDepsTargetTarget = getSplicedDeps "targetTarget" attrs.depsTargetTarget;
+                # resolved propagated dependencies
+                resolvedPropagatedBuildInputs = getSplicedDeps "hostTarget" attrs.propagatedBuildInputs;
+                resolvedPropagatedNativeBuildInputs = getSplicedDeps "buildHost" attrs.propagatedNativeBuildInputs;
+
+                # dependency propagation
+                fixedPropagatedBuildInputs = (
+                    (getPropagated "propagatedBuildInputs" (resolvedPropagatedBuildInputs))
+                    + resolvedPropagatedBuildInputs
+                );
+                fixedPropagatedNativeBuildInputs = (
+                    (getPropagated "propagatedNativeBuildInputs" (resolvedPropagatedNativeBuildInputs))
+                    + resolvedPropagatedNativeBuildInputs
+                    + (getPropagated "propagatedBuildInputs" (resolvedPropagatedNativeBuildInputs))
+                );
+
+                # inputs
+                allBuildInputs = (
+                    resolvedDepsBuildBuild
+                    + resolvedNativeBuildInputs
+                    + resolvedDepsBuildTarget
+                    + (getPropagated "propagatedNativeBuildInputs" (resolvedBuildInputs + resolvedNativeBuildInputs))
+                    + (getPropagated "propagatedBuildInputs" resolvedNativeBuildInputs)
+                    + fixedPropagatedNativeBuildInputs
+                );
+                allHostInputs = (
+                    resolvedDepsHostHost
+                    + resolvedBuildInputs
+                    + (getPropagated "propagatedBuildInputs" resolvedBuildInputs)
+                    + fixedPropagatedBuildInputs
+                );
+                allTargetInputs = (
+                    resolvedDepsTargetTarget
+                );
+
                 phasesToRun = phaseNames; # for later, will let us disable certain phases via some attrs
                 makePath = inputs: (lib.lists.foldl' (acc: elem: acc + (if acc != "" then ":" else "") + (builtins.outPathPlaceholder (elem.derivation.derivation) (elem.output)) + "/bin") "" inputs);
             in {
@@ -66,12 +121,13 @@ exit 1
                     args = [
                         "-c"
                         (
-                            "export PATH=\"" + (makePath (allNativeBuildInputs + utilsInputs)) + "\";"
-                            + " export HOST_PATH=\"" + (makePath allBuildInputs) + "\";"
+                            "export PATH=\"" + (makePath (allBuildInputs + buildUtilsInputs)) + "\";"
+                            + " export HOST_PATH=\"" + (makePath allHostInputs) + "\";"
+                            + " export TARGET_PATH=\"" + (makePath allTargetInputs) + "\";"
                             + " exec $BUILD_FILE_SCRIPT"
                         )
                     ];
-                    inputs = (lib.lists.foldl' (acc: elem: acc + [ { derivation = elem.derivation.derivation; output = elem.output; } ]) [] (utilsInputs + allBuildInputs + allNativeBuildInputs + extraBuildInputs));
+                    inputs = (lib.lists.foldl' (acc: elem: acc + [ { derivation = elem.derivation.derivation; output = elem.output; } ]) [] (buildUtilsInputs + allBuildInputs + allHostInputs + allTargetInputs + (if attrs.src != null then [ ({ derivation = attrs.src; output = "out"; }) ] else [])));
                     outputs = attrs.outputs;
                     env = { SHELL = shellPath; } + (lib.foldl' (acc: elem: acc + {(elem + "") = builtins.selfOutPathPlaceholder elem;}) {} attrs.outputs) + (if attrs.src != null then { src = builtins.outPathPlaceholder attrs.src.derivation "out"; } else {}) + attrs.env;
                     buildFiles = {
