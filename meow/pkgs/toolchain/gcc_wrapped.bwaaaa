@@ -4,8 +4,8 @@ stdenv.mkDerivation (finalAttrs: {
     version = gcc_unwrapped.attrs.version;
     unpackPhase = "";
     propagatedBuildInputs = [
-        { derivation = gcc_unwrapped; output = "out"; }
-        { derivation = busybox; output = "out"; }
+        (gcc_unwrapped.out)
+        (busybox.out)
     ];
     buildPhase = let
         pgcc = builtins.outPathPlaceholder gcc_unwrapped.derivation "out";

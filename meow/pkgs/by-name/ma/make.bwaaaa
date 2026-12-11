@@ -10,7 +10,7 @@ stdenv.mkDerivation (finalAttrs: {
     buildPhase = "./build.sh";
     installPhase = "./make install";
     nativeBuildInputs = [
-        { derivation = gcc_wrapped; output = "out"; }
+        (gcc_wrapped.out)
     ];
     outputMode = "ca";
 })

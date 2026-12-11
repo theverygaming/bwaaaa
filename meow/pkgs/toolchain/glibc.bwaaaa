@@ -12,7 +12,7 @@ mkDrvAutotools (finalAttrs: {
         hash = "sha256-A9PeAR43gDqEi7j8FlY8ABw/EvB8hNdJ3NuF41+575M=";
     };
     nativeBuildInputs = [
-        { derivation = gcc_wrapped; output = "out"; }
+        (gcc_wrapped.out)
     ];
     preConfigure = "mkdir build && cd build && ln -s ../configure ./configure";
     configureFlags = [

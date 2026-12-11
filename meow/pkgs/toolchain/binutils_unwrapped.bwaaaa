@@ -17,7 +17,7 @@ mkDrvAutotools (finalAttrs: {
         hash = "sha256-fFmiA8s1UQc0EGm9KyT8VlAW1o92yIdyzoJoQQ2EdAA=";
     };
     nativeBuildInputs = [
-        { derivation = gcc_wrapped; output = "out"; }
+        (gcc_wrapped.out)
     ];
     configureFlags = [
         ("--build=" + (platform2gnu stdenv.buildPlatform))

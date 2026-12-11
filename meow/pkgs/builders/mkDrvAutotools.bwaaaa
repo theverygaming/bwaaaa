@@ -18,6 +18,6 @@ in
 # then the attributes that we'll always add our own stuff to no matter what the user does
 + {
     nativeBuildInputs = [
-        { derivation = make; output = "out"; }
+        (make.out)
     ] + userAttrs.nativeBuildInputs;
 })

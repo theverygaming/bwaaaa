@@ -32,11 +32,11 @@ mkDrvAutotools (finalAttrs: {
         hash = "sha256-9bIVftfa6u1rFcCe1O+F7BSXRbT4prIEqUPDEmVYICs=";
     };
     buildInputs = [
-        { derivation = mpfr; output = "out"; }
-        { derivation = gmp; output = "out"; }
-        { derivation = mpc; output = "out"; }
-        { derivation = binutils_unwrapped; output = "out"; }
-        { derivation = busybox; output = "out"; }
+        (mpfr.out)
+        (gmp.out)
+        (mpc.out)
+        (binutils_unwrapped.out)
+        (busybox.out)
     ];
     postUnpack = (
         "mkdir mpfr\ntar -xf" + (builtins.outPathPlaceholder mpfr.derivation "out") + " -C mpfr --strip-components=1\n"
@@ -44,7 +44,7 @@ mkDrvAutotools (finalAttrs: {
         + "mkdir mpc\ntar -xf" + (builtins.outPathPlaceholder mpc.derivation "out") + " -C mpc --strip-components=1\n"
     );
     nativeBuildInputs = [
-        { derivation = gcc_wrapped; output = "out"; }
+        (gcc_wrapped.out)
     ];
     configureFlags = [
         ("--build=" + (platform2gnu stdenv.buildPlatform))
