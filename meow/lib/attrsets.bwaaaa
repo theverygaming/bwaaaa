@@ -1,5 +1,6 @@
 { lib, ... }:
 rec {
+    isAttrs = builtins.isAttrs;
     getAttr = builtins.getAttr;
     hasAttr = builtins.hasAttr;
     attrNames = builtins.attrNames;

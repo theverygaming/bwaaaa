@@ -522,6 +522,18 @@ func main() {
                     return result, nil
                 }), nil
             })),
+            "isAttrs": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
+                arg, err := ip.Force(argT)
+                if err != nil {
+                    return nil, err
+                }
+                switch arg.(type) {
+                case map[string]*interpreter.Thunk:
+                    return true, nil
+                default:
+                    return false, nil
+                }
+            })),
             "foldl'": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 argFnT := argT
                 return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
