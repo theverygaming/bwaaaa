@@ -534,6 +534,54 @@ func main() {
                     return false, nil
                 }
             })),
+            "listToAttrs": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
+                argListI, err := ip.Force(argT)
+                if err != nil {
+                    return nil, err
+                }
+                argList, ok := argListI.([]*interpreter.Thunk)
+                if !ok {
+                    return nil, fmt.Errorf("listToAttrs called with unknown arg of type %T: %v", argListI, argListI)
+                }
+
+                result := map[string]*interpreter.Thunk{}
+                for _, vT := range argList {
+                    vF, err := ip.Force(vT)
+                    if err != nil {
+                        return nil, err
+                    }
+                    v, ok := vF.(map[string]*interpreter.Thunk)
+                    if !ok {
+                        return nil, fmt.Errorf("listToAttrs encountered unknown list element of type %T: %v", vF, vF)
+                    }
+
+                    nameT, ok := v["name"]
+                    if !ok {
+                        return nil, fmt.Errorf("listToAttrs list element missing name attr")
+                    }
+                    nameF, err := ip.Force(nameT)
+                    if err != nil {
+                        return nil, err
+                    }
+                    name, ok := nameF.(string)
+                    if !ok {
+                        return nil, fmt.Errorf("listToAttrs wrong type for name %T: %v", nameF, nameF)
+                    }
+
+                    valueT, ok := v["value"]
+                    if !ok {
+                        return nil, fmt.Errorf("listToAttrs list element missing value attr")
+                    }
+
+                    if _, ok := result[name]; ok {
+                        return nil, fmt.Errorf("listToAttrs duplicate key '%s'", name)
+                    }
+
+                    result[name] = valueT
+                }
+
+                return result, nil
+            })),
             "foldl'": interpreter.NewThunkEvaluated(interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {
                 argFnT := argT
                 return interpreter.NewFnDefExternal(func(ip *interpreter.Interpreter, argT *interpreter.Thunk, callsite *ast.LocationInfo) (any, error) {

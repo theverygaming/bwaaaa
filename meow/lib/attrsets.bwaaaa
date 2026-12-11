@@ -6,6 +6,7 @@ rec {
     attrNames = builtins.attrNames;
     attrValues = builtins.attrValues;
     mapAttrs = builtins.mapAttrs;
+    listToAttrs = builtins.listToAttrs;
     mapAttrsToList = fn: attrs: attrValues (mapAttrs fn attrs);
     attrsToList = mapAttrsToList nameValuePair;
     nameValuePair = name: value: { name = name; value = value; };
