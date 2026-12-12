@@ -4,14 +4,16 @@ let
     userDefaults = {
         nativeBuildInputs = [];
         configureFlags = [];
+        makeFlags = [];
+        makeInstallFlags = [];
     };
     userAttrs = userDefaults + (fn finalAttrs);
 in
 # first the attributes that can always be overridden by the user
 {
     configurePhase = "./configure --prefix=\"$out\" " + (lib.concatStringsSep " " userAttrs.configureFlags);
-    buildPhase = "make -j$BWAAAA_BUILD_JOBS";
-    installPhase = "make install";
+    buildPhase = "make -j$BWAAAA_BUILD_JOBS " + (lib.concatStringsSep " " userAttrs.makeFlags);
+    installPhase = "make install " + (lib.concatStringsSep " " userAttrs.makeInstallFlags);
 }
 # then the user's attributes
 + userAttrs
