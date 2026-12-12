@@ -1,0 +1,24 @@
+{
+    mkDrvAutotools,
+    fetchurl,
+    gcc_wrapped,
+    busybox,
+    ...
+}:
+mkDrvAutotools (finalAttrs: {
+    pname = "gawk";
+    version = "5.4.2";
+    src = fetchurl {
+        url = "http://ftp.gnu.org/gnu/gawk/gawk-" + finalAttrs.version + ".tar.xz";
+        hash = "sha256-bE04heVsnIO9vJVdkTddCKMZXWg5im5HPdKdfwAYr1c=";
+    };
+    nativeBuildInputs = [
+        (gcc_wrapped.out)
+    ];
+    buildInputs = [
+        (busybox.out) # FIXME: really we just need *a* POSIX shell.. There should be a generic shell package!
+    ];
+    # gawk contains scripts that reference gawk again, so we add our output to HOST_PATH before fixup
+    preFixup = "export HOST_PATH=\"$out/bin:$HOST_PATH\"";
+    outputMode = "ca";
+})
