@@ -23,14 +23,18 @@ in
                     overlays = [
                         (final: prev:
                         let
-                            gccAndBintuilsFix = {
+                            commonFix = {
                                 gcc_wrapped = prevStage.gcc_wrapped;
                                 mkDrvAutotools = prev.mkDrvAutotools.override (finalAttrs: previousAttrs: { make = prevStage.make; });
                             };
                         in
                         {
-                            binutils_unwrapped = prev.binutils_unwrapped.override (finalAttrs: previousAttrs: gccAndBintuilsFix);
-                            gcc_unwrapped = prev.gcc_unwrapped.override (finalAttrs: previousAttrs: gccAndBintuilsFix);
+                            binutils_unwrapped = prev.binutils_unwrapped.override (finalAttrs: previousAttrs: commonFix);
+                            gcc_unwrapped = prev.gcc_unwrapped.override (finalAttrs: previousAttrs: commonFix);
+                            glibc = prev.glibc.override (finalAttrs: previousAttrs: commonFix);
+                            gawk = prev.gawk.override (finalAttrs: previousAttrs: commonFix);
+                            bison = prev.bison.override (finalAttrs: previousAttrs: commonFix);
+                            gnu_m4 = prev.gnu_m4.override (finalAttrs: previousAttrs: commonFix);
                             fetchurl = prev.earlyFetchurl;
                             busybox = prevStage.busybox;
                         })
