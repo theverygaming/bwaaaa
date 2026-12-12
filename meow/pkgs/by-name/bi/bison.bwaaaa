@@ -1,0 +1,24 @@
+{
+    mkDrvAutotools,
+    fetchurl,
+    gcc_wrapped,
+    gnu_m4,
+    busybox,
+    ...
+}:
+mkDrvAutotools (finalAttrs: {
+    pname = "bison";
+    version = "3.8";
+    src = fetchurl {
+        url = "http://ftp.gnu.org/gnu/bison/bison-" + finalAttrs.version + ".tar.xz";
+        hash = "sha256-hPCXMpZFjzrCt4jMaaGWqOkPFZxap12OsaP9Cu/scr0=";
+    };
+    nativeBuildInputs = [
+        (gcc_wrapped.out)
+        (gnu_m4.out)
+    ];
+    buildInputs = [
+        (busybox.out) # FIXME: really we just need *a* POSIX shell.. There should be a generic shell package!
+    ];
+    outputMode = "ca";
+})
