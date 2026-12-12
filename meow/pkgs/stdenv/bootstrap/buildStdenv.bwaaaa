@@ -35,6 +35,7 @@ in
                             gawk = prev.gawk.override (finalAttrs: previousAttrs: commonFix);
                             bison = prev.bison.override (finalAttrs: previousAttrs: commonFix);
                             gnu_m4 = prev.gnu_m4.override (finalAttrs: previousAttrs: commonFix);
+                            python315 = prev.python315.override (finalAttrs: previousAttrs: commonFix);
                             fetchurl = prev.earlyFetchurl;
                             busybox = prevStage.busybox;
                         })

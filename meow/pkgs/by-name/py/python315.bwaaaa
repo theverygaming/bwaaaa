@@ -1,0 +1,31 @@
+{
+    mkDrvAutotools,
+    fetchurl,
+    gcc_wrapped,
+    busybox,
+    ...
+}:
+mkDrvAutotools (finalAttrs: rec {
+    pname = "python";
+    version = "3.15.3";
+    src = fetchurl {
+        url = "http://www.python.org/ftp/python/" + finalAttrs.version + "/Python-" + finalAttrs.version + ".tar.xz";
+        hash = "sha256-AlT2bwjlpeTaaq4oAOzNgxD/WnZDuEfvdpDC/Y22VmM=";
+    };
+    nativeBuildInputs = [
+        (gcc_wrapped.out)
+    ];
+    buildInputs = [
+        (busybox.out) # FIXME: really we just need *a* POSIX shell.. There should be a generic shell package!
+    ];
+    configureFlags = [
+        "--with-ensurepip=no"
+    ];
+    postInstall = (
+        "ln -s $out/bin/python3 $out/bin/python\n"
+        + "rm -r $out/lib/python*/test" # TODO: removing tests only cuz they depend on bash, which is something we *could* have. nixpkgs only strips test if it's withMinimalDeps param is specified
+    );
+    # python outputs scripts with pyton shebang, so we add our output to HOST_PATH before fixup
+    preFixup = "export HOST_PATH=\"$out/bin:$HOST_PATH\"";
+    outputMode = "ca";
+})
