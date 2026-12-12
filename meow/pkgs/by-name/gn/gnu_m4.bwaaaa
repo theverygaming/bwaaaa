@@ -1,0 +1,25 @@
+{
+    mkDrvAutotools,
+    fetchurl,
+    gcc_wrapped,
+    ...
+}:
+mkDrvAutotools (finalAttrs: rec {
+    pname = "gnu-m4";
+    version = "1.4.21";
+    src = fetchurl {
+        url = "http://ftp.gnu.org/gnu/m4/m4-" + finalAttrs.version + ".tar.xz";
+        hash = "sha256-V8lrF2vfxX38Op17/Wyvl4yiwdZKc04IHZSOs+jby3E=";
+    };
+    nativeBuildInputs = [
+        (gcc_wrapped.out)
+    ];
+    configureFlags = [
+        "--disable-gcc-warnings"
+    ];
+    makeFlags = [
+        "HELP2MAN=true" # disable manual generation with help2man # FIXME: we should have man, and have a man output. Currently we are missing help2man which appears to be a perl script :(. When we have help2man we need some sort of bootstrapping thing to prevent depending on it during early bootstrap stages!
+    ];
+    makeInstallFlags = makeFlags;
+    outputMode = "ca";
+})
