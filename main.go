@@ -20,6 +20,7 @@ import "sort"
 import "strconv"
 import "bwaaaa/bwaaaa/ast"
 import "io/fs"
+import "path"
 
 func importSearch(path string, paths []string, allowedRoots []string) (string, error) {
     if path == "" {
@@ -71,7 +72,11 @@ func importSearch(path string, paths []string, allowedRoots []string) (string, e
 }
 
 func main() {
-    st, err := store.New("./meowstore/")
+    homedir, err := os.UserHomeDir()
+    if err != nil {
+        log.Fatal(err)
+    }
+    st, err := store.New(path.Join(homedir, "meowstore"))
     if err != nil {
         log.Fatal(err)
     }

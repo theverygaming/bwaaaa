@@ -32,8 +32,5 @@ go.work.sum
 # .idea/
 # .vscode/
 
-# custom stuff
-/meowstore
-
 # main executable
 /main
