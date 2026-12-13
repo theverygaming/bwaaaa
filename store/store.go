@@ -148,11 +148,16 @@ func isExecutable(mode os.FileMode) bool {
 	return (mode.Perm() & ((1 << 0) | (1 << 3) | (1 << 6))) != 0
 }
 
-func copyToStore(src string, dst string) error {
+func copyToStore(src string, dst string) (err error) {
+	defer func() {
+		if err != nil {
+			err = fmt.Errorf("copyToStore: %w", err)
+		}
+	}()
 	// with help from https://stackoverflow.com/a/56314145 - Posted by Oleg Neumyvakin, modified by community. See post 'Timeline' for change history - Retrieved 2026-11-20, License - CC BY-SA 4.0
 	srcStat, err := os.Lstat(src)
 	if err != nil {
-		return err
+		return fmt.Errorf("copyToStore: src lstat error: %w", err)
 	}
 	copyFile := func (src string, dst string, srcStat os.FileInfo) error {
 		switch mode := srcStat.Mode(); {
@@ -165,29 +170,29 @@ func copyToStore(src string, dst string) error {
 
 			out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE, dstPerm)
 			if err != nil {
-				return err
+				return fmt.Errorf("copyToStore: dst open error: %w", err)
 			}
 			defer out.Close()
 
 			in, err := os.Open(src)
 			if err != nil {
-				return err
+				return fmt.Errorf("copyToStore: src open error: %w", err)
 			}
 			defer in.Close()
 
 			_, err = io.Copy(out, in)
 			if err != nil {
-				return err
+				return fmt.Errorf("copyToStore: copy (%s -> %s) error: %w", src, dst, err)
 			}
 
 			return nil
 		case mode & fs.ModeSymlink != 0:
 			linkDest, err := os.Readlink(src)
 			if err != nil {
-				return err
+				return fmt.Errorf("copyToStore: readlink error: %w", err)
 			}
 			if err := os.Symlink(linkDest, dst); err != nil {
-				return err
+				return fmt.Errorf("copyToStore: link creation error: %w", err)
 			}
 
 			return nil
@@ -198,10 +203,10 @@ func copyToStore(src string, dst string) error {
 	if srcStat.Mode().IsDir() {
 		entries, err := os.ReadDir(src)
 		if err != nil {
-			return err
+			return fmt.Errorf("copyToStore: dir read error: %w", err)
 		}
 		if err := os.Mkdir(dst, 0755 /* rwxr-xr-x */); err != nil {
-			return err
+			return fmt.Errorf("copyToStore: mkdir error: %w", err)
 		}
 		for _, entry := range entries {
 			srcF := path.Join(src, entry.Name())
@@ -209,16 +214,16 @@ func copyToStore(src string, dst string) error {
 
 			srcFStat, err := os.Lstat(srcF)
 			if err != nil {
-				return err
+				return fmt.Errorf("copyToStore: srcFstat error: %w", err)
 			}
 
 			if srcFStat.Mode().IsDir() {
 				if err := copyToStore(srcF, dstF); err != nil {
-					return err
+					return fmt.Errorf("copyToStore: nested copyToStore (%s -> %s) error: %w", srcF, dstF, err)
 				}
 			} else {
 				if err := copyFile(srcF, dstF, srcFStat); err != nil {
-					return err
+					return fmt.Errorf("copyToStore: nested copyFile (%s -> %s) error: %w", srcF, dstF, err)
 				}
 			}
 		}
