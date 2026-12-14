@@ -25,13 +25,12 @@ in
                         let
                             commonFix = {
                                 gcc_wrapped = prevStage.gcc_wrapped;
-                                mkDrvAutotools = prev.mkDrvAutotools.override (finalAttrs: previousAttrs: { make = prevStage.make; });
                             };
                         in
                         {
+                            mkDrvAutotools = prev.mkDrvAutotools.override (finalAttrs: previousAttrs: { make = prevStage.make; });
                             binutils_unwrapped = prev.binutils_unwrapped.override (finalAttrs: previousAttrs: commonFix);
                             gcc_unwrapped = prev.gcc_unwrapped.override (finalAttrs: previousAttrs: commonFix);
-                            glibc = prev.glibc.override (finalAttrs: previousAttrs: commonFix);
                             gawk = prev.gawk.override (finalAttrs: previousAttrs: commonFix);
                             bison = prev.bison.override (finalAttrs: previousAttrs: commonFix);
                             gnu_m4 = prev.gnu_m4.override (finalAttrs: previousAttrs: commonFix);

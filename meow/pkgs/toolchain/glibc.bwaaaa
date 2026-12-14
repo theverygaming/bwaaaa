@@ -4,6 +4,7 @@
     gcc_wrapped,
     gawk,
     bison,
+    python3,
     ...
 }:
 mkDrvAutotools (finalAttrs: {
@@ -17,6 +18,7 @@ mkDrvAutotools (finalAttrs: {
         (gcc_wrapped.out)
         (gawk.out)
         (bison.out)
+        (python3.out)
     ];
     preConfigure = "mkdir build && cd build && ln -s ../configure ./configure";
     configureFlags = [
