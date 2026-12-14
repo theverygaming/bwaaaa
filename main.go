@@ -1053,7 +1053,7 @@ func main() {
                     return nil, fmt.Errorf("fetchhttp expected hash %s got: %s", hash, hashGot)
                 }
 
-                _, err = st.CopyToStore(tmpPath, name, "out", storeHashBytes)
+                _, err = st.CopyToStore(tmpPath, name, "out", storeHashBytes, nil)
                 if err != nil {
                     return nil, err
                 }

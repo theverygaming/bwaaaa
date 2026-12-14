@@ -149,10 +149,19 @@ func (builder *OciBuilder) build(
 	}
 
 	// build recipe
-	inputPaths := []string{}
+	// NOTE: we only do replacing of OutputPlaceholderHash on DIRECT inputs, not inputs resulting from references of these inputs
+	// this is to force the user to *always* properly include dependencies directly instead of accidentally forgetting something
+	// and it going unnoticed, as it's a reference of a dependency *somewhere* down the tree
+	directInputPaths := []string{}
 	for _, v := range inputsOutPaths {
-		inputPaths = append(inputPaths, v)
+		directInputPaths = append(directInputPaths, v)
 	}
+	// include all references these direct dependencies have
+	inputPaths, err := builder.store.TraverseReferences(directInputPaths, true, true)
+	if err != nil {
+		return nil, err
+	}
+
 	rec, err := recipe.FromDerivation(drv, inputPaths, func(s string) (string, error) {
 		return mapReplace(inputsOutPaths, s), nil
 	})
@@ -267,7 +276,7 @@ func (builder *OciBuilder) build(
 			},
 		},
 	}
-	for _, p := range inputsOutPaths {
+	for _, p := range inputPaths {
 		containerMounts = append(containerMounts, map[string]any{
 			"destination": p,
 			"source": p,
@@ -378,7 +387,10 @@ func (builder *OciBuilder) build(
 		return nil, err
 	}
 
-	fmt.Println("building", drv.Name())
+	fmt.Println("builder debug: building", drv.Name())
+	for _, p := range inputPaths {
+		fmt.Println("builder debug: using input:", p)
+	}
 	defer func () {
 		exec.Command("runc", "delete", "-f", "builder").Run()
 	}()
@@ -388,7 +400,6 @@ func (builder *OciBuilder) build(
 	if err := cmd.Run(); err != nil {
 		return nil, err
 	}
-
 
 	outReplace := make(map[string]string)
 	outHashes := make(map[string][]byte)
@@ -466,20 +477,21 @@ func (builder *OciBuilder) build(
 
 		// do output prep and dependency detection
 		detectStrings := make(map[string]bool)
-		for _, v := range inputsOutPaths {
+		for _, v := range inputPaths {
 			detectStrings[v] = false
 		}
 		if err := postBuildPrep(selfOutputDirs[outname], outReplace, detectStrings); err != nil {
 			return nil, err
 		}
+		dependencyFullStorePaths := []string{}
 		for k, v := range detectStrings {
 			if v {
-				// TODO: store dependency information in the store
 				fmt.Println("builder debug: detected dependency: ", k)
+				dependencyFullStorePaths = append(dependencyFullStorePaths, k)
 			}
 		}
 
-		storePath, err := builder.store.CopyToStore(selfOutputDirs[outname], drv.Name(), outname, outHashes[outname])
+		storePath, err := builder.store.CopyToStore(selfOutputDirs[outname], drv.Name(), outname, outHashes[outname], dependencyFullStorePaths)
 		if err != nil {
 			return nil, err
 		}

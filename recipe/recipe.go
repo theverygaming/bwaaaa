@@ -119,9 +119,6 @@ func FromDerivation(
     })
 
     // dependencyStorePaths
-    if len(drv.BuildInfo().Inputs()) != len(inputPaths) {
-        return nil, fmt.Errorf("inputPaths length does not match with derivation inputs length")
-    }
     dependencyStorePaths := []string{}
     dependencyStorePathsDupe := make(map[string]struct{})
     for _, p := range inputPaths {

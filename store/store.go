@@ -246,7 +246,7 @@ func (st *Store) storePathExists(path string) bool {
 	return err == nil
 }
 
-func (st *Store) CopyToStore(source string, name string, outputName string, sha256sum []byte) (string, error) {
+func (st *Store) CopyToStore(source string, name string, outputName string, sha256sum []byte, dependencyFullStorePaths []string) (string, error) {
 	p, err := st.ComputePath(name, outputName, sha256sum)
 	if err != nil {
 		return p, err
@@ -254,6 +254,14 @@ func (st *Store) CopyToStore(source string, name string, outputName string, sha2
 
 	if st.storePathExists(p) {
 		return p, fmt.Errorf("attempted to copy to existing store path from: %s to: %s", source, p)
+	}
+
+	hasher, err := Hash(source)
+	if err != nil {
+		return p, err
+	}
+	if err := st.MetaSave(p, hasher.Sum(nil), dependencyFullStorePaths); err != nil {
+		return p, err
 	}
 
 	err = copyToStore(source, p)
@@ -383,4 +391,44 @@ func (st *Store) PlaceholderOutputPath(
 	}
 
 	return out, nil
+}
+
+func (st *Store) TraverseReferences(fullStorePaths []string, includeInputs bool, recurse bool) ([]string, error) {
+	foundStorePaths := []string{}
+	seen := make(map[string]struct{})
+	toVisit := []string{}
+
+	for _, p := range fullStorePaths {
+		seen[p] = struct{}{}
+		toVisit = append(toVisit, p)
+		if includeInputs {
+			foundStorePaths = append(foundStorePaths, p)
+		}
+	}
+
+	for len(toVisit) != 0 {
+		visiting := toVisit[0]
+		toVisit = toVisit[1:]
+
+		_, refs, err := st.MetaLookup(visiting)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, r := range refs {
+			// skip seen
+			if _, ok := seen[r]; ok {
+				continue
+			}
+
+			seen[r] = struct{}{}
+			foundStorePaths = append(foundStorePaths, r)
+
+			if recurse {
+				toVisit = append(toVisit, r)
+			}
+		}
+	}
+
+	return foundStorePaths, nil
 }
