@@ -5,6 +5,7 @@
     gawk,
     bison,
     python3,
+    linux_headers,
     ...
 }:
 mkDrvAutotools (finalAttrs: {
@@ -20,10 +21,16 @@ mkDrvAutotools (finalAttrs: {
         (bison.out)
         (python3.out)
     ];
+    buildInputs = [
+        (linux_headers.out)
+    ];
     preConfigure = "mkdir build && cd build && ln -s ../configure ./configure";
     configureFlags = [
         "--disable-nscd"
-        "--enable-kernel=5.10" # FIXME: grab kernel headers!
+        "--enable-kernel=5.10"
+        ("--with-headers=" + linux_headers.out.path + "/include")
+        "--disable-werror"
     ];
+    postInstall = "rm -rf $out/bin"; # FIXME: HACK: glibc seems to depend? or at least use bash shebangs. We just remove the entire directory that contains those shebanged scripts here :P error example: could not resolve shebang '#!/bin/bash' to a command (program 'bash') (while patching /out/.../bin/ldd)
     outputMode = "ca";
 })
