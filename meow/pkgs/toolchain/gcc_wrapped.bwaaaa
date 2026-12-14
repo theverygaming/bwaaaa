@@ -1,19 +1,26 @@
-{lib, stdenv, gcc_unwrapped, busybox, ...}:
+{
+    lib,
+    stdenv,
+    gcc_unwrapped,
+    busybox,
+    ...
+}:
+let
+    platform2gnu = import "./gnutargets.bwaaaa" { lib = lib; };
+in
 stdenv.mkDerivation (finalAttrs: {
     pname = "gcc-wrapped";
     version = gcc_unwrapped.attrs.version;
     unpackPhase = "";
+    buildInputs = [
+        (busybox.out) # FIXME: really we just need *a* POSIX shell.. There should be a generic shell package!
+    ];
     propagatedBuildInputs = [
         (gcc_unwrapped.out)
-        (busybox.out)
     ];
-    buildPhase = let
-        pgcc = gcc_unwrapped.out.path;
-        platform2gnu = import "./gnutargets.bwaaaa" { lib = lib; };
-    in
-"mkdir bin
+    buildPhase = "mkdir bin
 
-pgcc=\"" + pgcc + "\"
+pgcc=\"" + gcc_unwrapped.out.path + "\"
 prefix=\"" + (if (platform2gnu stdenv.hostPlatform) != (platform2gnu stdenv.targetPlatform) then (platform2gnu stdenv.targetPlatform) + "-" else "") + "\"
 
 for tool in 'gcc' 'g++' 'c++'; do
