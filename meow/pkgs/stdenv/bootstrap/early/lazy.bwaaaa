@@ -128,5 +128,7 @@ in
                 installPhase = "mkdir $out\ncp -r ./* $out";
                 outputMode = "ca";
             });
+            # we need to override binutils too because gcc_wrapped depends on binutils_unwrapped and binutils_unwrapped depends on gcc_wrapped
+            binutils_unwrapped = prev.stdenv.emptyDerivation;
         });
     }

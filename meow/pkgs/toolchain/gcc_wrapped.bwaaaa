@@ -3,6 +3,7 @@
     stdenv,
     gcc_unwrapped,
     busybox,
+    binutils_unwrapped,
     ...
 }:
 let
@@ -17,6 +18,7 @@ stdenv.mkDerivation (finalAttrs: {
     ];
     propagatedBuildInputs = [
         (gcc_unwrapped.out)
+        (binutils_unwrapped.out)
     ];
     buildPhase = "mkdir bin
 

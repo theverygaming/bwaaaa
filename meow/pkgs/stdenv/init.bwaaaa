@@ -154,6 +154,12 @@ exit 1
                 };
             in
             result + (lib.mapListToAttrs (o: { name = o; value = { derivation = result; output = o; path = builtins.outPathPlaceholder (result.derivation) o; }; }) attrs.outputs);
+        emptyDerivation = stdenv.mkDerivation (finalAttrs: {
+            name = "empty";
+            unpackPhase = "";
+            installPhase = "mkdir $out";
+            outputMode = "ca";
+        });
     };
 in
 stdenv
