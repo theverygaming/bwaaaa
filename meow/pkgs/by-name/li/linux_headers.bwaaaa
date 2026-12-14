@@ -1,0 +1,23 @@
+{
+    lib,
+    stdenv,
+    fetchurl,
+    gcc_wrapped,
+    make,
+    ...
+}:
+stdenv.mkDerivation (finalAttrs: {
+    pname = "linux-headers";
+    version = "7.3.8";
+    src = fetchurl {
+        url = "https://cdn.kernel.org/pub/linux/kernel/v" + (lib.substring 0 1 finalAttrs.version) + ".x/linux-" + finalAttrs.version + ".tar.xz";
+        hash = "sha256-M3l+X7B1CJH/ZoIZRFk0J2wngodjGg8y9/nWG5k3B98=";
+    };
+    nativeBuildInputs = [
+        (gcc_wrapped.out)
+        (make.out)
+    ];
+    buildPhase = "make headers"; # installs the headers to ./usr/include
+    installPhase = "mkdir $out\nmv ./usr/include $out/include\nrm $out/include/headers_check.pl\nrm $out/include/Makefile";
+    outputMode = "ca";
+})

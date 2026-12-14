@@ -26,15 +26,19 @@ in
                             commonFix = {
                                 gcc_wrapped = prevStage.gcc_wrapped;
                             };
+                            makeFix = {
+                                make = prevStage.make;
+                            };
                         in
                         {
-                            mkDrvAutotools = prev.mkDrvAutotools.override (finalAttrs: previousAttrs: { make = prevStage.make; });
+                            mkDrvAutotools = prev.mkDrvAutotools.override (finalAttrs: previousAttrs: makeFix);
                             binutils_unwrapped = prev.binutils_unwrapped.override (finalAttrs: previousAttrs: commonFix);
                             gcc_unwrapped = prev.gcc_unwrapped.override (finalAttrs: previousAttrs: commonFix);
                             gawk = prev.gawk.override (finalAttrs: previousAttrs: commonFix);
                             bison = prev.bison.override (finalAttrs: previousAttrs: commonFix);
                             gnu_m4 = prev.gnu_m4.override (finalAttrs: previousAttrs: commonFix);
                             python315 = prev.python315.override (finalAttrs: previousAttrs: commonFix);
+                            linux_headers = prev.linux_headers.override (finalAttrs: previousAttrs: commonFix + makeFix);
                             fetchurl = prev.earlyFetchurl;
                             busybox = prevStage.busybox;
                         })
